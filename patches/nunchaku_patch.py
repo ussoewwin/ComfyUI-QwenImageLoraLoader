@@ -306,21 +306,58 @@ def apply_svdqw4a4_lazy_linear_patch() -> bool:
     return True
 
 
+_STUB_MODULE_PREFIXES = ("xformers", "flash_attn")
+
+
+def _module_name(module):
+    """Read ``__name__`` without triggering a module-level ``__getattr__``."""
+    try:
+        name = object.__getattribute__(module, "__name__")
+    except (AttributeError, TypeError):
+        return ""
+    return name if isinstance(name, str) else ""
+
+
+def _is_stub_module(module) -> bool:
+    """
+    True for modules that raise on attribute access instead of returning values.
+
+    Some packs register a failing stub in ``sys.modules`` so that the real
+    extension is never imported (for example ``xformers._C_flashattention`` with a
+    ``__getattr__`` that raises ``ImportError("_C_flashattention unavailable")``).
+    ``hasattr`` / ``getattr`` on such a module propagate that ``ImportError``
+    because only ``AttributeError`` is absorbed, which aborted this pack's whole
+    patch run. Those modules are never a patch target, so they are skipped.
+    """
+    return _module_name(module).startswith(_STUB_MODULE_PREFIXES)
+
+
+def _safe_target_getattr(module, attr):
+    """``getattr`` that treats a stub module, or any lookup error, as absent."""
+    if module is None or _is_stub_module(module):
+        return None
+    try:
+        return object.__getattribute__(module, attr)
+    except (AttributeError, ImportError, TypeError):
+        return None
+
+
 def apply_nunchaku_zimage_fuse_lazy_linear_patch() -> bool:
     """
     Patch ComfyUI-nunchaku ``fuse_to_svdquant_linear`` if that module is already loaded
     (same pop-default and weight-None issues as from_linear).
     """
     for _name, mod in list(sys.modules.items()):
-        if mod is None:
+        if mod is None or _is_stub_module(mod):
             continue
-        if not (
-            hasattr(mod, "fuse_to_svdquant_linear")
-            and hasattr(mod, "ComfyNunchakuZImageAttention")
-            and hasattr(mod, "add_comfy_cast_weights_attr")
-        ):
+        fuse_fn = _safe_target_getattr(mod, "fuse_to_svdquant_linear")
+        if fuse_fn is None:
             continue
-        fn = mod.fuse_to_svdquant_linear
+        if _safe_target_getattr(mod, "ComfyNunchakuZImageAttention") is None:
+            continue
+        if _safe_target_getattr(mod, "add_comfy_cast_weights_attr") is None:
+            continue
+        fn = fuse_fn
         if getattr(fn, "_qwen_lora_loader_lazy_linear_patch", False):
             return True
         patched = _make_patched_fuse_to_svdquant_linear(mod)
@@ -535,9 +572,9 @@ def apply_nunchaku_zimage_fast_disk_patch() -> bool:
     # where this pack's __init__ runs before ComfyUI-nunchaku is imported.
     target_class = None
     for module_name, module in list(sys.modules.items()):
-        if module is None:
+        if module is None or _is_stub_module(module):
             continue
-        candidate = getattr(module, "ZImageModelPatcher", None)
+        candidate = _safe_target_getattr(module, "ZImageModelPatcher")
         if isinstance(candidate, type) and (
             "nunchaku" in module_name or module_name.endswith("model_patcher.zimage")
         ):

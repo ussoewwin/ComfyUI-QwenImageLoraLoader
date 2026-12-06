@@ -95,3 +95,26 @@ backup/
 # Ignore reflection files
 反省文*
 反省文/
+
+# OpenClaw agent workspace files (local only)
+/AGENTS.md
+/SOUL.md
+/USER.md
+/TOOLS.md
+/MEMORY.md
+/IDENTITY.md
+/HEARTBEAT.md
+/OUTPUT_RULES.md
+/REMINDER.md
+/.agents/
+/.openclaw/
+/.openclaw-attachments/
+/.opencode/
+/evolution-drafts/
+/memory/
+/projects/
+/config/
+/.rules_*.md
+/rules_*.md
+/sparge_speed_facts.md
+/v1_lora_widget_adoption_fix.md

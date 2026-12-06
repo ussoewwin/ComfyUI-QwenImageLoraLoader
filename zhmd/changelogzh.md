@@ -5,6 +5,14 @@
   </tr>
 </table>
 
+### v2.7.3
+- **修复**：**由其他包注册到 `sys.modules` 的占位模块，不再中断本节点整套 nunchaku 补丁的应用** —— 补丁扫描会遍历 `sys.modules` 的每一项并用 `hasattr` / `getattr` 探测。若某个包注册了「访问属性即抛异常」的占位模块（例如 `xformers._C_flashattention`，其 `__getattr__` 抛出 `ImportError("_C_flashattention unavailable")`），该探测会把 `ImportError` 透传出来（`hasattr` 只吞 `AttributeError`），`apply_nunchaku_patch()` 在前两个补丁之后即以 `Error importing/applying Nunchaku monkey patch: _C_flashattention unavailable` 停止。
+  - 中断期间失效的部分（以同型占位模块实测）：`fuse_to_svdquant_linear` 的懒加载 Linear 契约、`copy_params_into` 的安全 CPU offload 拷贝、`ZImageModelPatcher` 的 `fast_disk` 兼容、以及 Qwen LoRA 的 planar injection，全部未应用。
+  - 修复方式：`_module_name()` 通过 `object.__getattribute__` 读取 `__name__`，不会触发模块级 `__getattr__`；`_is_stub_module()` 跳过 `xformers` / `flash_attn` 命名空间（二者从不是补丁对象）；`_safe_target_getattr()` 把 `AttributeError`、`ImportError`、`TypeError` 一律视为「不存在」而不是向外抛出。fuse-Linear 扫描与 `ZImageModelPatcher` 扫描都改用它们。
+  - 修改后实测（先注册同型占位模块）：`apply_nunchaku_patch()` 返回 `True`，`fuse_to_svdquant_linear`、`copy_params_into`、`fast_disk` 兼容、Qwen planar injection 全部安装成功。
+  - 影响范围：仅 `patches/nunchaku_patch.py`。注册占位模块的那个包未被改动，nunchaku 包及其内核亦未修改。
+- **技术详情**：参阅 [v2.7.3 发布说明](v2.7.3.md)。
+
 ### v2.7.2 (最新)
 - **修复**：**出荷源文件全部改为 ASCII，并在前置启动阶段救回被以旧代码页重新保存的源文件** —— 若 `.py` 被编辑器或安装流程以 ANSI / cp936 / cp932 / cp1252 重新保存，它就不再是有效的 UTF-8，导入时报 `(unicode error) 'utf-8' codec can't decode byte 0xNN`，该文件所属的包随之加载失败。本节点现在把这个情况一并接下来，不限于本包。（[Issue #35](https://github.com/ussoewwin/ComfyUI-QwenImageLoraLoader/issues/35)）
   - 出荷源文件仅含 ASCII：31 个出荷 `.py` / `.js` 中有 20 个带 239 个非 ASCII 字符（日志里的表情、制表符、箭头、控件名前缀）。全部替换为 ASCII（`[i]`、`[OK]`、`[X]`、`[warn]`、`[box]`、`[reload]`、`[tool]`、`-`、`->`、`<-`、`+`/`-`/`|`、`delta`、`OK`）；V1 堆节点的强度箭头改为用 canvas 画三角形，不再使用 `U+25B6` / `U+25C0` 字形；控件名不再带表情前缀。改动后实测：31 个出荷文件非 ASCII 为 0，23 个 `.py` 的 `compile` 全部通过，8 个 `.js` 的 `node --check` 全部通过。

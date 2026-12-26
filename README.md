@@ -16,14 +16,6 @@ This LoRA loader was extracted and modified from GavChap's fork:
 - **Extraction**: LoRA functionality was extracted from the full fork to create an independent custom node
 - **Integration**: Modified to work with the official ComfyUI-nunchaku plugin
 
-## 🎉 MAJOR UPDATE: v2.2.0 - Nunchaku Z Image Turbo LoRA Support Added!
-
-For detailed technical explanation, see [v2.2.0 Release Notes](RELEASE_NOTES/v2.2.0.md)
-
-## 🎉 MAJOR UPDATE: v1.60 - Simplified Installation (No Integration Required!)
-
-For installation instructions, features, and requirements, see [Installation Guide](md/installation.md).
-
 ## Upgrade Guide for v1.57 and Earlier Users
 
 If you have v1.57 or earlier installed with integration code in ComfyUI-nunchaku's `__init__.py`, see [UPGRADE_GUIDE_V1.57.md](md/UPGRADE_GUIDE_V1.57.md) for detailed upgrade instructions.

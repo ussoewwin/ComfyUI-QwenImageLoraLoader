@@ -18,6 +18,17 @@
 
 用于 Nunchaku Qwen Image 和 Z-ImageTurbo 模型的 ComfyUI 自定义节点，支持加载和应用 LoRA（低秩适配），以及 Krea2 depth/openpose ControlNet LoRA 加载器。兼容 ComfyUI Nodes 2.0。**v4 功能需要 Nunchaku 1.2.0+ 和 ComfyUI-Nunchaku 1.2.0+。**
 
+> [!IMPORTANT]
+> ### 🚨 非官方 nunchaku v1.3.1 发布 — 兼容补丁分阶段移除
+>
+> - **🧩 补丁曾是权宜之计**: 此前一直期待上游项目最终更新，本节点用补丁吸收了若干 nunchaku 问题。
+> - **⚠️ 并非应有的设计**: 此类补丁带来沉重的维护负担，并且补丁存在影响 ComfyUI 整体行为的风险。
+> - **🎯 修复应属于 Nunchaku 本身**: 此类修复本应属于 Nunchaku 加载器本身和 Nunchaku 库本身。
+> - **🔧 先由库自主开发，分阶段移除补丁**: 既然上游更新已无法期待，库先自主进行开发，补丁将分阶段移除。
+> - **🐍 仅限 Python 3.13+**: 考虑到分发库的负担，无法支持 Python 3.12 及更早的环境。
+> - **📦 第一步**: 非官方 nunchaku v1.3.1 库已在 [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial) 发布，保证可运行的最低 Python 版本为 **Python 3.13+**。
+> - **🤝 若官方更新恢复**: 若官方更新恢复，我们承诺再次重新合流至官方项目，并维持整个项目的一致性。
+
 ## 来源
 
 
@@ -29,22 +40,6 @@
 - **提取**: 从完整分支中提取 LoRA 功能，创建独立的自定义节点
 
 - **集成**: 修改为与官方 ComfyUI-nunchaku 插件一起工作
-
-
-
-## 🎉 重大更新: v2.2.0 - 新增 Nunchaku Z Image Turbo LoRA 支持！
-
-
-
-详细技术说明，请参阅 [v2.2.0 发行说明](v2.2.0.md)
-
-
-
-## 🎉 重大更新: v1.60 - 简化安装（无需集成！）
-
-
-
-有关安装说明、功能和要求，请参阅 [安装指南](installation.md)。
 
 
 
@@ -281,7 +276,7 @@ Z-Image / Nunchaku 路由完全隔离——使用这些路由的现有工作流�
 
 - PyTorch
 
-- Python 3.12+
+- Python 3.13+
 
 
 

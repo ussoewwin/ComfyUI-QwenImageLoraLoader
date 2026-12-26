@@ -17,7 +17,8 @@ A ComfyUI custom node for loading and applying LoRA (Low-Rank Adaptation) to Nun
 > - **🎯 Fixes belong in Nunchaku itself:** Such fixes properly belong in the Nunchaku loader itself and the Nunchaku library itself.
 > - **🔧 Library first, patches out in stages:** Since upstream updates can no longer be expected, the library is being developed independently first, and the patches will be removed in stages.
 > - **🐍 Python 3.13+ only:** Even considering the burden of distributing the library, Python 3.12 and earlier environments cannot be supported.
-> - **📦 First step:** The unofficial nunchaku v1.3.1 library is published, and the minimum Python version guaranteed to work is **Python 3.13+**.
+> - **📦 First step:** The unofficial nunchaku v1.3.1 library is published on [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial), and the minimum Python version guaranteed to work is **Python 3.13+**.
+> - **🤝 If official updates resume:** We promise to merge back into the official upstream again and maintain consistency across the project as a whole.
 
 ## Source
 

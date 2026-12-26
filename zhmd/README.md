@@ -26,6 +26,7 @@
 > - **🎯 修复应属于 Nunchaku 本身**: 此类修复本应属于 Nunchaku 加载器本身和 Nunchaku 库本身。
 > - **🔧 先由库自主开发，分阶段移除补丁**: 既然上游更新已无法期待，库先自主进行开发，补丁将分阶段移除。
 > - **🐍 仅限 Python 3.13+**: 考虑到分发库的负担，无法支持 Python 3.12 及更早的环境。
+> - **🔥 仅限最新版 PyTorch**: 不仅 Python，PyTorch 也无法支持多个版本；始终仅支持当时的最新版。
 > - **📦 第一步**: 非官方 nunchaku v1.3.1 库已在 [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial) 发布，保证可运行的最低 Python 版本为 **Python 3.13+**。
 > - **🤝 若官方更新恢复**: 若官方更新恢复，我们承诺再次重新合流至官方项目，并维持整个项目的一致性。
 

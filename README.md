@@ -9,6 +9,9 @@
 
 A ComfyUI custom node for loading and applying LoRA (Low-Rank Adaptation) to Nunchaku Qwen Image and Z-ImageTurbo models, plus a Krea2 depth/openpose ControlNet LoRA loader. ComfyUI Nodes 2.0 compatible. **Requires Nunchaku 1.2.0+ and ComfyUI-Nunchaku 1.2.0+ for v4 functionality.**
 
+> [!IMPORTANT]
+> **Unofficial nunchaku v1.3.1 release.** The upstream nunchaku repository has not been updated for nearly a year and its development is unlikely to resume; the unofficial v1.3.1 library is published to keep nunchaku compatible with the latest ComfyUI environment (current PyTorch, CUDA, diffusers, and Python versions). This project is migrating to a setup that assumes nunchaku v1.3.1, and as part of that transition the minimum Python version guaranteed to work is **Python 3.13+**.
+
 ## Source
 
 This LoRA loader was extracted and modified from GavChap's fork:
@@ -168,7 +171,7 @@ same pose-control effect standalone.*
 - ComfyUI
 - ComfyUI-nunchaku plugin (official version, no modification required)
 - PyTorch
-- Python 3.12+
+- Python 3.13+
 
 ## Compatibility
 

@@ -10,7 +10,7 @@
 A ComfyUI custom node for loading and applying LoRA (Low-Rank Adaptation) to Nunchaku Qwen Image and Z-ImageTurbo models, plus a Krea2 depth/openpose ControlNet LoRA loader. ComfyUI Nodes 2.0 compatible. **Requires Nunchaku 1.3.1+ and ComfyUI-Nunchaku 1.2.0+ for v4 functionality.**
 
 > [!IMPORTANT]
-> ### 🚨 Unofficial nunchaku v1.3.1 release — compatibility patches are being phased out
+> ### 🚨 Unofficial nunchaku release — compatibility patches are being phased out
 >
 > - **🧩 Patches were workarounds:** Several nunchaku issues have so far been absorbed by patches in this node in the hope that the upstream project would eventually be updated.
 > - **⚠️ Not the proper design:** Such patching imposes a heavy maintenance burden, and patches carry the risk of affecting the behavior of ComfyUI as a whole.
@@ -18,7 +18,7 @@ A ComfyUI custom node for loading and applying LoRA (Low-Rank Adaptation) to Nun
 > - **🔧 Library first, patches out in stages:** Since upstream updates can no longer be expected, the library is being developed independently first, and the patches will be removed in stages.
 > - **🐍 Python 3.13+ only:** Even considering the burden of distributing the library, Python 3.12 and earlier environments cannot be supported.
 > - **🔥 Latest PyTorch only:** As with Python, multiple PyTorch versions cannot be supported; only the latest PyTorch version at that time is supported.
-> - **📦 First step:** The unofficial nunchaku v1.3.1 library is published on [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial), and the minimum Python version guaranteed to work is **Python 3.13+**.
+> - **📦 First step:** The unofficial nunchaku library is published on [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial), and the minimum Python version guaranteed to work is **Python 3.13+**.
 > - **🤝 If official updates resume:** We promise to merge back into the official upstream again and maintain consistency across the project as a whole.
 
 ## Source

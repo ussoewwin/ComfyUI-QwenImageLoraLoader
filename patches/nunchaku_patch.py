@@ -11,7 +11,6 @@ from typing import Callable, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
-_svdq_from_linear_patched: bool = False
 _zimage_fast_disk_patched: bool = False
 _ZIMAGE_FAST_DISK_TAG = "_qwen_lora_loader_zimage_fast_disk_patch"
 _qwen_apply_rotary_emb_compat_applied: bool = False
@@ -217,40 +216,6 @@ def _torch_device_fallback() -> torch.device:
         return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
-def _patched_svdqw4a4_from_linear(cls, linear: torch.nn.Linear, **kwargs):
-    """
-    Replacement for SVDQW4A4Linear.from_linear that works when linear.weight is None
-    (ComfyUI disable_weight_init.Linear on Windows + AIMDO before load_model_weights).
-
-    Also avoids ``kwargs.pop("torch_dtype", linear.weight.dtype)``: in Python the default
-    is always evaluated, so it crashed even when torch_dtype was passed in kwargs.
-    """
-    in_features = kwargs.pop("in_features", linear.in_features)
-    if "torch_dtype" in kwargs:
-        torch_dtype = kwargs.pop("torch_dtype")
-    elif linear.weight is not None:
-        torch_dtype = linear.weight.dtype
-    else:
-        raise TypeError(
-            "SVDQW4A4Linear.from_linear: linear.weight is None; pass torch_dtype= "
-            "(ComfyUI lazy Linear before state dict load)."
-        )
-    if "device" in kwargs:
-        device = kwargs.pop("device")
-    elif linear.weight is not None:
-        device = linear.weight.device
-    else:
-        device = _torch_device_fallback()
-    return cls(
-        in_features=in_features,
-        out_features=linear.out_features,
-        bias=linear.bias is not None,
-        torch_dtype=torch_dtype,
-        device=device,
-        **kwargs,
-    )
-
-
 def _make_patched_fuse_to_svdquant_linear(zimage_module: types.ModuleType):
     """Build fuse_to_svdquant_linear with the same lazy-Linear / pop-default fix."""
     from nunchaku.models.linear import SVDQW4A4Linear
@@ -287,23 +252,6 @@ def _make_patched_fuse_to_svdquant_linear(zimage_module: types.ModuleType):
         return svdq_linear
 
     return fuse_to_svdquant_linear
-
-
-def apply_svdqw4a4_lazy_linear_patch() -> bool:
-    """Patch nunchaku SVDQW4A4Linear.from_linear for ComfyUI lazy Linear + eager pop default bug."""
-    global _svdq_from_linear_patched
-    if _svdq_from_linear_patched:
-        return True
-    try:
-        from nunchaku.models.linear import SVDQW4A4Linear
-    except ImportError:
-        logger.warning("nunchaku.models.linear.SVDQW4A4Linear not importable; lazy-Linear patch skipped.")
-        return False
-
-    SVDQW4A4Linear.from_linear = classmethod(_patched_svdqw4a4_from_linear)
-    _svdq_from_linear_patched = True
-    logger.info("Patched SVDQW4A4Linear.from_linear for ComfyUI lazy Linear (Windows AIMDO / pre-weight load).")
-    return True
 
 
 _STUB_MODULE_PREFIXES = ("xformers", "flash_attn")
@@ -616,11 +564,10 @@ def apply_nunchaku_zimage_fast_disk_patch() -> bool:
 
 def apply_nunchaku_patch():
     """
-    Apply ComfyUI-nunchaku compatibility patches (LoRA planar injection + lazy Linear fixes + safe copy_params_into).
+    Apply ComfyUI-nunchaku compatibility patches (LoRA planar injection + Z-Image lazy Linear fix + safe copy_params_into).
     Returns True if at least one patch was applied or was already active.
     """
     rotary_compat = apply_qwen_image_apply_rotary_emb_compat()
-    lazy_from = apply_svdqw4a4_lazy_linear_patch()
     lazy_fuse = apply_nunchaku_zimage_fuse_lazy_linear_patch()
     fast_disk_ok = apply_nunchaku_zimage_fast_disk_patch()
     copy_params_ok = apply_nunchaku_copy_params_patch()
@@ -658,5 +605,5 @@ def apply_nunchaku_patch():
     except Exception as e:
         logger.error("Failed to apply Nunchaku planar patch: %s", e)
 
-    return planar_ok or lazy_from or rotary_compat or copy_params_ok or fast_disk_ok
+    return planar_ok or rotary_compat or copy_params_ok or fast_disk_ok
 

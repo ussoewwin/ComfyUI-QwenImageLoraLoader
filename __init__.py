@@ -57,7 +57,7 @@ try:
     if apply_nunchaku_patch():
         logger.info(
             "Successfully applied Nunchaku monkey patches (Qwen LoRA planar injection; "
-            "Z-Image/SVDQ lazy Linear compat when ComfyUI defers Linear weights)."
+            "Z-Image lazy Linear compat when ComfyUI defers Linear weights)."
         )
     else:
         logger.warning(

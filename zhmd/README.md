@@ -32,46 +32,28 @@
 
 ## 如何安装
 
-> **需要手动安装 nunchaku 1.3.1（非官方分支）。** 本节点包依赖 nunchaku 1.3.1+ 中的修复，其预编译 wheel 发布在 [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial)。
+> **需要手动安装非官方 nunchaku 1.3.1 的 wheel。** 要求：Python 3.13+、PyTorch 2.16.0+cu135（CUDA 13.5）。wheel 下载：[Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial)（v1.3.1.post1）。
 
-### 1. 手动安装 nunchaku 1.3.1
+| 系统 | Python | wheel |
+|---|---|---|
+| Windows | 3.14 | `nunchaku-1.3.1.post1+cu13.5torch2.16-cp314-cp314-win_amd64.whl` |
+| Windows | 3.13 | `nunchaku-1.3.1.post1+cu13.5torch2.16-cp313-cp313-win_amd64.whl` |
+| Linux | 3.14 | `nunchaku-1.3.1.post1+cu13.5torch2.16-cp314-cp314-linux_x86_64.whl` |
+| Linux | 3.13 | `nunchaku-1.3.1.post1+cu13.5torch2.16-cp313-cp313-linux_x86_64.whl` |
 
-环境要求：Python 3.13+ 与 PyTorch 2.16.0+cu135（CUDA 13.5）。请按操作系统与 Python 版本选择对应的 wheel（v1.3.1.post1）：
-
-**Windows，Python 3.14（ComfyUI 便携版）：**
+用对应的 wheel 文件名替换 `<wheel>` 后安装（Windows 便携版用 bat，Linux 或虚拟环境用 bash）：
 ```bat
-.\python_embeded\python.exe -m pip install https://huggingface.co/ussoewwin/Nunchaku-Unofficial/resolve/main/nunchaku-1.3.1.post1+cu13.5torch2.16-cp314-cp314-win_amd64.whl
+.\python_embeded\python.exe -m pip install https://huggingface.co/ussoewwin/Nunchaku-Unofficial/resolve/main/<wheel>
 ```
-
-**Windows，Python 3.13：**
-```bat
-.\python_embeded\python.exe -m pip install https://huggingface.co/ussoewwin/Nunchaku-Unofficial/resolve/main/nunchaku-1.3.1.post1+cu13.5torch2.16-cp313-cp313-win_amd64.whl
-```
-
-**Linux，Python 3.14：**
 ```bash
-pip install https://huggingface.co/ussoewwin/Nunchaku-Unofficial/resolve/main/nunchaku-1.3.1.post1+cu13.5torch2.16-cp314-cp314-linux_x86_64.whl
+pip install https://huggingface.co/ussoewwin/Nunchaku-Unofficial/resolve/main/<wheel>
 ```
 
-**Linux，Python 3.13：**
-```bash
-pip install https://huggingface.co/ussoewwin/Nunchaku-Unofficial/resolve/main/nunchaku-1.3.1.post1+cu13.5torch2.16-cp313-cp313-linux_x86_64.whl
-```
-
-如使用虚拟环境，请用该环境的 pip 安装同样的 wheel URL，而不是 `python_embeded`。
-
-### 2. 安装 ComfyUI-nunchaku 1.2.0+
-
-从 [ComfyUI-nunchaku](https://github.com/nunchux-ai/ComfyUI-nunchaku) 安装或更新插件。
-
-### 3. 安装本节点包
-
+然后安装 [ComfyUI-nunchaku](https://github.com/nunchux-ai/ComfyUI-nunchaku) 1.2.0+ 与本节点包，并重启 ComfyUI：
 ```bash
 cd ComfyUI/custom_nodes
 git clone https://github.com/ussoewwin/ComfyUI-QwenImageLoraLoader.git
 ```
-
-安装完成后重启 ComfyUI。
 
 ## 来源
 

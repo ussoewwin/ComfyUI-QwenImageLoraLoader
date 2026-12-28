@@ -5,6 +5,16 @@
   </tr>
 </table>
 
+### v3.0.0
+- **已变更**：**重大版本更新 —— 本节点包转向非官方 nunchaku 1.3.1+ 基线，并开始分阶段移除此前的 nunchaku 兼容补丁。** 上游 nunchaku 已不再更新，本项目现改用持续维护的分支（`ussoewwin/nunchaku-unofficial`）。**nunchaku 1.3.1+ 需要手动安装**：预编译 wheel（v1.3.1.post1，Python 3.13/3.14，PyTorch 2.16.0+cu135，CUDA 13.5）发布在 [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial)。支持策略：仅 Python 3.13+、仅最新版 PyTorch、ComfyUI-nunchaku 1.2.0+。
+  - 英文与中文 README 新增「如何安装」一节：手动安装 nunchaku 1.3.1 的 wheel 表与安装命令、ComfyUI-nunchaku 以及本节点包。
+  - 移除方针与 README 公告一致：修复应属于 Nunchaku 库本身，补丁分阶段移除。
+- **已移除**：`SVDQW4A4Linear.from_linear` 补丁（`_patched_svdqw4a4_from_linear`、`apply_svdqw4a4_lazy_linear_patch`、`_svdq_from_linear_patched`）。nunchaku 1.3.1.post1 已在 core `nunchaku/models/linear.py` 中实现同一修复：`from_linear` 先判断 `"torch_dtype" in kwargs`（旧写法 `kwargs.pop("torch_dtype", linear.weight.dtype)` 即使传入了 `torch_dtype` 也会求值 `linear.weight.dtype`），当 `linear.weight is None` 时回退到 `torch.bfloat16`，device 也从 kwargs、weight 或 CUDA 解析。此前本节点的补丁覆盖了该 core 实现，且在 `weight is None` 且未传 `torch_dtype` 时抛出 `TypeError`；现在直接走 core 实现。启动日志相应改为（`Z-Image lazy Linear compat ...`）。
+  - 其余补丁暂未改动：Z-Image `fuse_to_svdquant_linear` 懒加载 Linear 补丁、`ZImageModelPatcher` 的 `fast_disk` 兼容、`copy_params_into` 安全 CPU offload 补丁、QwenImage 手动 planar injection，以及 `apply_rotary_emb` 兼容 shim。
+- **已新增**：`md/NUNCHAKU_PATCH_REMOVAL_PLAN.md` —— 对每个 monkey patch 的完整清单与移除/保留判定及基于 nunchaku 1.3.1.post1 的实测依据；移除 planar 补丁前把 QwenImage modulation LoRA 迁移到 `AWQW4A16Linear.add_lora_delta` / `clear_lora_deltas` 的计划；以及验证计划。
+- **已验证**：在 ComfyUI 0.50.0（Python 3.14.11、PyTorch 2.16.0+cu135、RTX 5060 Ti、DynamicVRAM/AIMDO 开启、nunchaku 1.3.1.post1）实测：启动日志显示新文案且不再出现 `Patched SVDQW4A4Linear.from_linear`，其余补丁（Z-Image fuse lazy-Linear、`fast_disk`、`copy_params_into`、planar、rotary）均已应用；Z-Image DiT 模型加载（`NunchakuZImageDiTLoader`，`svdq-fp4_r128-z-image-turbo.safetensors`）耗时 10.04 秒完成（`unet_dtype: torch.bfloat16, manual_cast_dtype: None, svdq_linear_dtype: torch.bfloat16`）；完整的 1024x1024、8 步 Z-Image-Turbo 文生图（euler/simple、cfg 1.0、seed 42）耗时 19.68 秒完成，生成图像经目视确认正常。
+- **技术详情**：参阅 [v3.0.0 发布说明](v3.0.0.md)。
+
 ### v2.7.3
 - **修复**：**由其他包注册到 `sys.modules` 的占位模块，不再中断本节点整套 nunchaku 补丁的应用** —— 补丁扫描会遍历 `sys.modules` 的每一项并用 `hasattr` / `getattr` 探测。若某个包注册了「访问属性即抛异常」的占位模块（例如 `xformers._C_flashattention`，其 `__getattr__` 抛出 `ImportError("_C_flashattention unavailable")`），该探测会把 `ImportError` 透传出来（`hasattr` 只吞 `AttributeError`），`apply_nunchaku_patch()` 在前两个补丁之后即以 `Error importing/applying Nunchaku monkey patch: _C_flashattention unavailable` 停止。
   - 中断期间失效的部分（以同型占位模块实测）：`fuse_to_svdquant_linear` 的懒加载 Linear 契约、`copy_params_into` 的安全 CPU offload 拷贝、`ZImageModelPatcher` 的 `fast_disk` 兼容、以及 Qwen LoRA 的 planar injection，全部未应用。

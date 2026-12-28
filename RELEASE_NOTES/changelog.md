@@ -5,7 +5,7 @@
   </tr>
 </table>
 
-### v3.0.0
+### v3.0.0 (latest)
 - **Changed**: **Major release - the node pack moves to the unofficial nunchaku 1.3.1+ baseline and begins the staged removal of its nunchaku compatibility patches.** Upstream nunchaku is no longer being updated, so this project now builds on the maintained fork (`ussoewwin/nunchaku-unofficial`). **nunchaku 1.3.1+ must be installed manually**: prebuilt wheels (v1.3.1.post1, Python 3.13/3.14, PyTorch 2.16.0+cu135, CUDA 13.5) are distributed on [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial). Support policy: Python 3.13+ only, latest PyTorch only, ComfyUI-nunchaku 1.2.0+.
   - The English and Chinese READMEs now have a "How to install" section: the nunchaku 1.3.1 manual wheel table with install commands, ComfyUI-nunchaku, and this node pack.
   - The removal policy is the one announced in the README: fixes belong in the Nunchaku library; patches are removed in stages.
@@ -23,7 +23,7 @@
   - Scope: `patches/nunchaku_patch.py` only. The pack that registers the stub is untouched, and the nunchaku package and its kernels are not modified.
 - **Technical Details**: See [v2.7.3 Release Notes](https://github.com/ussoewwin/ComfyUI-QwenImageLoraLoader/releases/tag/v2.7.3)
 
-### v2.7.2 (latest)
+### v2.7.2
 - **Fixed**: **every shipped source is ASCII now, and the pack rescues sources that were re-saved in a legacy code page** - a `.py` file that an editor or an installer pipeline re-saves as ANSI / cp936 / cp932 / cp1252 is no longer valid UTF-8, so its import dies with `(unicode error) 'utf-8' codec can't decode byte 0xNN` and the pack that owns it fails to load. That is what this node now takes on for any pack, not only for itself. ([Issue #35](https://github.com/ussoewwin/ComfyUI-QwenImageLoraLoader/issues/35))
   - Shipped sources are ASCII only: 20 of the 31 shipped `.py` / `.js` files carried 239 non-ASCII characters (emoji in log strings, box drawing, arrows, widget-name prefixes). All of them are replaced with ASCII (`[i]`, `[OK]`, `[X]`, `[warn]`, `[box]`, `[reload]`, `[tool]`, `-`, `->`, `<-`, `+`/`-`/`|`, `delta`, `OK`), the strength arrows of the V1 stacks are drawn as canvas triangles instead of the `U+25B6` / `U+25C0` glyphs, and the widget names no longer carry an emoji prefix. Measured after the change: 0 non-ASCII bytes in all 31 shipped files, `compile` clean on 23 `.py`, `node --check` clean on 8 `.js`.
   - Why ASCII is the fix: ASCII bytes survive every code-page conversion, so a file re-saved as ANSI stays byte-identical. The pack can no longer be broken by the user's editor.

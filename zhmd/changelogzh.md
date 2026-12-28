@@ -5,7 +5,7 @@
   </tr>
 </table>
 
-### v3.0.0
+### v3.0.0 (最新)
 - **已变更**：**重大版本更新 —— 本节点包转向非官方 nunchaku 1.3.1+ 基线，并开始分阶段移除此前的 nunchaku 兼容补丁。** 上游 nunchaku 已不再更新，本项目现改用持续维护的分支（`ussoewwin/nunchaku-unofficial`）。**nunchaku 1.3.1+ 需要手动安装**：预编译 wheel（v1.3.1.post1，Python 3.13/3.14，PyTorch 2.16.0+cu135，CUDA 13.5）发布在 [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial)。支持策略：仅 Python 3.13+、仅最新版 PyTorch、ComfyUI-nunchaku 1.2.0+。
   - 英文与中文 README 新增「如何安装」一节：手动安装 nunchaku 1.3.1 的 wheel 表与安装命令、ComfyUI-nunchaku 以及本节点包。
   - 移除方针与 README 公告一致：修复应属于 Nunchaku 库本身，补丁分阶段移除。
@@ -23,7 +23,7 @@
   - 影响范围：仅 `patches/nunchaku_patch.py`。注册占位模块的那个包未被改动，nunchaku 包及其内核亦未修改。
 - **技术详情**：参阅 [v2.7.3 发布说明](v2.7.3.md)。
 
-### v2.7.2 (最新)
+### v2.7.2
 - **修复**：**出荷源文件全部改为 ASCII，并在前置启动阶段救回被以旧代码页重新保存的源文件** —— 若 `.py` 被编辑器或安装流程以 ANSI / cp936 / cp932 / cp1252 重新保存，它就不再是有效的 UTF-8，导入时报 `(unicode error) 'utf-8' codec can't decode byte 0xNN`，该文件所属的包随之加载失败。本节点现在把这个情况一并接下来，不限于本包。（[Issue #35](https://github.com/ussoewwin/ComfyUI-QwenImageLoraLoader/issues/35)）
   - 出荷源文件仅含 ASCII：31 个出荷 `.py` / `.js` 中有 20 个带 239 个非 ASCII 字符（日志里的表情、制表符、箭头、控件名前缀）。全部替换为 ASCII（`[i]`、`[OK]`、`[X]`、`[warn]`、`[box]`、`[reload]`、`[tool]`、`-`、`->`、`<-`、`+`/`-`/`|`、`delta`、`OK`）；V1 堆节点的强度箭头改为用 canvas 画三角形，不再使用 `U+25B6` / `U+25C0` 字形；控件名不再带表情前缀。改动后实测：31 个出荷文件非 ASCII 为 0，23 个 `.py` 的 `compile` 全部通过，8 个 `.js` 的 `node --check` 全部通过。
   - 为何 ASCII 才是根治：ASCII 字节在任何代码页转换下都不变，文件以 ANSI 重新保存后仍逐字节相同，用户的编辑器再也无法破坏本包。

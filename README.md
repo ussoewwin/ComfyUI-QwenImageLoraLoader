@@ -21,6 +21,49 @@ A ComfyUI custom node for loading and applying LoRA (Low-Rank Adaptation) to Nun
 > - **📦 First step:** The unofficial nunchaku library is published on [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial), and the minimum Python version guaranteed to work is **Python 3.13+**.
 > - **🤝 If official updates resume:** We promise to merge back into the official upstream again and maintain consistency across the project as a whole.
 
+## How to install
+
+> **Manual installation of nunchaku 1.3.1 (unofficial fork) is required.** This node pack relies on the fixes included in nunchaku 1.3.1+, and its prebuilt wheels are distributed on [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial).
+
+### 1. Install nunchaku 1.3.1 manually
+
+Requirements: Python 3.13+ and PyTorch 2.16.0+cu135 (CUDA 13.5). Pick the wheel matching your OS and Python version (v1.3.1.post1):
+
+**Windows, Python 3.14 (ComfyUI portable):**
+```bat
+.\python_embeded\python.exe -m pip install https://huggingface.co/ussoewwin/Nunchaku-Unofficial/resolve/main/nunchaku-1.3.1.post1+cu13.5torch2.16-cp314-cp314-win_amd64.whl
+```
+
+**Windows, Python 3.13:**
+```bat
+.\python_embeded\python.exe -m pip install https://huggingface.co/ussoewwin/Nunchaku-Unofficial/resolve/main/nunchaku-1.3.1.post1+cu13.5torch2.16-cp313-cp313-win_amd64.whl
+```
+
+**Linux, Python 3.14:**
+```bash
+pip install https://huggingface.co/ussoewwin/Nunchaku-Unofficial/resolve/main/nunchaku-1.3.1.post1+cu13.5torch2.16-cp314-cp314-linux_x86_64.whl
+```
+
+**Linux, Python 3.13:**
+```bash
+pip install https://huggingface.co/ussoewwin/Nunchaku-Unofficial/resolve/main/nunchaku-1.3.1.post1+cu13.5torch2.16-cp313-cp313-linux_x86_64.whl
+```
+
+For a virtual environment, use the environment's pip for the same wheel URL instead of `python_embeded`.
+
+### 2. Install ComfyUI-nunchaku 1.2.0+
+
+Install or update the plugin from [ComfyUI-nunchaku](https://github.com/nunchux-ai/ComfyUI-nunchaku).
+
+### 3. Install this node pack
+
+```bash
+cd ComfyUI/custom_nodes
+git clone https://github.com/ussoewwin/ComfyUI-QwenImageLoraLoader.git
+```
+
+Restart ComfyUI after installation.
+
 ## Source
 
 This LoRA loader was extracted and modified from GavChap's fork:

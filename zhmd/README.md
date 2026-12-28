@@ -30,6 +30,49 @@
 > - **📦 第一步**: 非官方 nunchaku 库已在 [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial) 发布，保证可运行的最低 Python 版本为 **Python 3.13+**。
 > - **🤝 若官方更新恢复**: 若官方更新恢复，我们承诺再次重新合流至官方项目，并维持整个项目的一致性。
 
+## 如何安装
+
+> **需要手动安装 nunchaku 1.3.1（非官方分支）。** 本节点包依赖 nunchaku 1.3.1+ 中的修复，其预编译 wheel 发布在 [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial)。
+
+### 1. 手动安装 nunchaku 1.3.1
+
+环境要求：Python 3.13+ 与 PyTorch 2.16.0+cu135（CUDA 13.5）。请按操作系统与 Python 版本选择对应的 wheel（v1.3.1.post1）：
+
+**Windows，Python 3.14（ComfyUI 便携版）：**
+```bat
+.\python_embeded\python.exe -m pip install https://huggingface.co/ussoewwin/Nunchaku-Unofficial/resolve/main/nunchaku-1.3.1.post1+cu13.5torch2.16-cp314-cp314-win_amd64.whl
+```
+
+**Windows，Python 3.13：**
+```bat
+.\python_embeded\python.exe -m pip install https://huggingface.co/ussoewwin/Nunchaku-Unofficial/resolve/main/nunchaku-1.3.1.post1+cu13.5torch2.16-cp313-cp313-win_amd64.whl
+```
+
+**Linux，Python 3.14：**
+```bash
+pip install https://huggingface.co/ussoewwin/Nunchaku-Unofficial/resolve/main/nunchaku-1.3.1.post1+cu13.5torch2.16-cp314-cp314-linux_x86_64.whl
+```
+
+**Linux，Python 3.13：**
+```bash
+pip install https://huggingface.co/ussoewwin/Nunchaku-Unofficial/resolve/main/nunchaku-1.3.1.post1+cu13.5torch2.16-cp313-cp313-linux_x86_64.whl
+```
+
+如使用虚拟环境，请用该环境的 pip 安装同样的 wheel URL，而不是 `python_embeded`。
+
+### 2. 安装 ComfyUI-nunchaku 1.2.0+
+
+从 [ComfyUI-nunchaku](https://github.com/nunchux-ai/ComfyUI-nunchaku) 安装或更新插件。
+
+### 3. 安装本节点包
+
+```bash
+cd ComfyUI/custom_nodes
+git clone https://github.com/ussoewwin/ComfyUI-QwenImageLoraLoader.git
+```
+
+安装完成后重启 ComfyUI。
+
 ## 来源
 
 

@@ -5,7 +5,12 @@
   </tr>
 </table>
 
-### v3.0.0 (latest)
+### v3.0.1 (latest)
+- **Removed**: the `copy_params_into` monkey patch (`_safe_copy_params_into`, `apply_nunchaku_copy_params_patch`, `_copy_params_patched`). nunchaku 1.3.1.post1 implements the hardened `copy_params_into` in core (`nunchaku/utils.py:336-387`): name-matched parameter/buffer/module copying with positional fallback and `wtscale` reset (`1.0` for `nvfp4`, `None` otherwise) under `hasattr` guards. The remaining patches are unchanged (Z-Image `fuse_to_svdquant_linear` lazy-Linear patch, `ZImageModelPatcher` `fast_disk` compat, QwenImage manual planar injection, `apply_rotary_emb` compat shim); the startup log no longer prints `Patched nunchaku.copy_params_into ...`.
+  - Verified on ComfyUI 0.50.0 (Python 3.14.11, PyTorch 2.16.0+cu135, RTX 5060 Ti, DynamicVRAM/AIMDO enabled, nunchaku 1.3.1.post1): the startup log shows the remaining patches applied, no `copy_params_into` patch log, and no errors; a Qwen Image CPU-offload run (`NunchakuQwenImageDiTLoader`, `nunchaku_qwen_image_2512_best_quality_fp4.safetensors`, `cpu_offload="enable"` - the CPUOffloadManager path that calls core `copy_params_into` at every sampling step) completed in 53.83 s (1024x1024, 10 steps, cfg 2.5, euler/simple, seed 42) with a normal output image; a Z-Image Turbo regression run (1024x1024, 8 steps, cfg 1.0, euler/simple, seed 42) completed in 15.29 s with a normal output image.
+- **Technical Details**: See [v3.0.1 Release Notes](https://github.com/ussoewwin/ComfyUI-QwenImageLoraLoader/releases/tag/v3.0.1)
+
+### v3.0.0
 - **Changed**: **Major release - the node pack moves to the unofficial nunchaku 1.3.1+ baseline and begins the staged removal of its nunchaku compatibility patches.** Upstream nunchaku is no longer being updated, so this project now builds on the maintained fork (`ussoewwin/nunchaku-unofficial`). **nunchaku 1.3.1+ must be installed manually**: prebuilt wheels (v1.3.1.post1, Python 3.13/3.14, PyTorch 2.16.0+cu135, CUDA 13.5) are distributed on [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial). Support policy: Python 3.13+ only, latest PyTorch only, ComfyUI-nunchaku 1.2.0+.
   - The English and Chinese READMEs now have a "How to install" section: the nunchaku 1.3.1 manual wheel table with install commands, ComfyUI-nunchaku, and this node pack.
   - The removal policy is the one announced in the README: fixes belong in the Nunchaku library; patches are removed in stages.

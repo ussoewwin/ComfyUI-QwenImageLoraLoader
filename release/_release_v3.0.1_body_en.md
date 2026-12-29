@@ -19,8 +19,8 @@ There are no new features, no node changes, and no behavior changes to any remai
 - **Startup log**: the line `Patched nunchaku.copy_params_into for safe CPU offload buffer parameter copying.` is no longer printed. The remaining patch log lines are unchanged (`Patched fuse_to_svdquant_linear ...`, `Found ZImageModelPatcher ... for fast_disk compat`, `Applying Manual Planar Injection Monkey Patch ...`, and the final `Successfully applied Nunchaku monkey patches (Qwen LoRA planar injection; Z-Image lazy Linear compat when ComfyUI defers Linear weights).`).
 - **Unchanged on purpose**: all other patches and helpers (Z-Image `fuse_to_svdquant_linear` lazy-Linear patch and retry scheduler, `ZImageModelPatcher.__init__` `fast_disk` compat, QwenImage manual planar LoRA injection, `apply_rotary_emb` compat shim, `_torch_device_fallback`, the stub-module guards `_STUB_MODULE_PREFIXES` / `_module_name` / `_is_stub_module` / `_safe_target_getattr`), `prestartup_script.py`, `__init__.py`, node code, and the plan document.
 - **Commits in this release** (since tag `v3.0.0`, whose commit is `3aefc4a`):
-  - `7334fe7` — `Remove copy_params_into safe CPU-offload patch (core 1.3.1.post1)` (`patches/nunchaku_patch.py`, 1 file, +2/-78)
-  - `71f6e2e` — `Add v3.0.1 changelog entry` (`RELEASE_NOTES/changelog.md`, `zhmd/changelogzh.md`, 2 files, +12/-2)
+  - `aae1dc9` — `Remove copy_params_into safe CPU-offload patch (core 1.3.1.post1)` (`patches/nunchaku_patch.py`, 1 file, +2/-78)
+  - `bd5f2e1` — `Add v3.0.1 changelog entry` (`RELEASE_NOTES/changelog.md`, `zhmd/changelogzh.md`, 2 files, +12/-2)
 
 The full diff from `v3.0.0` to `v3.0.1` is `patches/nunchaku_patch.py` (+2/-78), `RELEASE_NOTES/changelog.md` (+6/-1), `zhmd/changelogzh.md` (+6/-1).
 
@@ -176,7 +176,7 @@ Unchanged in this release and still active:
 Removal progress so far:
 
 1. `SVDQW4A4Linear.from_linear` lazy-Linear patch — removed in v3.0.0 (`d8813ba`).
-2. `copy_params_into` safe CPU-offload patch — removed in this release v3.0.1 (`7334fe7`).
+2. `copy_params_into` safe CPU-offload patch — removed in this release v3.0.1 (`aae1dc9`).
 3. Planned next: QwenImage modulation LoRA migration to `AWQW4A16Linear.add_lora_delta` / `clear_lora_deltas`, then removal of the planar patch.
 4. Remaining KEEP items: Z-Image fuse, `fast_disk`, rotary shim (optional pair removal).
 

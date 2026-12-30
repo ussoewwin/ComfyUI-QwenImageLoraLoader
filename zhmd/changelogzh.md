@@ -5,7 +5,12 @@
   </tr>
 </table>
 
-### v3.0.2 (最新)
+### v3.0.3 (最新)
+- **已移除**：Qwen VL CausalLM docstring 补丁（`patches/transformers_qwen_vl_docstring_patch.py`，248 行）及其 `prestartup_script.py` 接线（15 行：`_DOCSTRING_PATCH_PATH` 常量与加载并应用它的 `try` 块）。依据 v2.7.0 发布说明记录的基于版本的条件：受支持的最低 `transformers` 达到 5.23 或更高时移除该补丁；本节点包要求的非官方 nunchaku 1.3.1.post1/post2 声明 `transformers>=5.27.1`。在 transformers 5.27.1 上该补丁本就是空操作——其子进程 import 探测报告 clean，未安装任何 wrapper——移除后不再执行该探测：`CausalLM ModelOutput docstring patch skipped ...` 启动日志行消失，本节点包的 prestartup 时间从 14.5 秒降至 6.7 秒。
+  - 在 ComfyUI 0.50.0（Python 3.14.11、PyTorch 2.16.0+cu135、RTX 5060 Ti、nunchaku 1.3.1.post2、transformers 5.27.1）上经 ComfyUI MCP 的 ComfyUI-Manager reboot 实测：`CausalLM` 日志行 0、`[ERROR]` 行 0、4 个 `NunchakuQwenImageLora*` 节点已注册、本节点包的 `Prestartup times` 为 6.7 秒（撤去前最后一次启动为 14.5 秒）。
+- **技术详情**：参阅 [v3.0.3 发布说明](v3.0.3.md)。
+
+### v3.0.2
 - **已变更**：手动安装说明改为指向非官方 nunchaku **1.3.1.post2** 的 wheel。英文与中文 README 的「如何安装」wheel 表现在列出 [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial) 上 Windows/Linux 与 Python 3.13/3.14 的 `nunchaku-1.3.1.post2+cu13.5torch2.16-...` wheel，替换了 1.3.1.post1 的 wheel 文件名。nunchaku 1.3.1.post2 是 1.3.1 系列针对上游 issue 复查的缺陷修复版：`kernels::cast` 越界（#963）、非连续张量互操作（#938）、`rotary_emb` 错误处理（#932）、`wtscale` 持久化（#862）与 `sm_90` INT4 门控（#950）。本版本没有节点代码改动。
 - **技术详情**：参阅 [v3.0.2 发布说明](v3.0.2.md)。
 

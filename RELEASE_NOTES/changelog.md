@@ -5,7 +5,12 @@
   </tr>
 </table>
 
-### v3.0.2 (latest)
+### v3.0.3 (latest)
+- **Removed**: the Qwen VL CausalLM docstring patch (`patches/transformers_qwen_vl_docstring_patch.py`, 248 lines) and its `prestartup_script.py` wiring (15 lines: the `_DOCSTRING_PATCH_PATH` constant and the `try` block that loaded and applied it), following the version-based removal condition recorded in the v2.7.0 release notes: the patch goes once the supported minimum `transformers` is 5.23 or later, and the unofficial nunchaku 1.3.1.post1/post2 that this pack requires declares `transformers>=5.27.1`. On transformers 5.27.1 the patch was already a no-op - its subprocess import probe reported clean and installed no wrapper - so removing it drops that probe: the `CausalLM ModelOutput docstring patch skipped ...` startup log line is gone and the prestartup time of this pack falls from 14.5 s to 6.7 s.
+  - Verified on ComfyUI 0.50.0 (Python 3.14.11, PyTorch 2.16.0+cu135, RTX 5060 Ti, nunchaku 1.3.1.post2, transformers 5.27.1) after a ComfyUI-Manager reboot issued through ComfyUI MCP: 0 `CausalLM` log lines, 0 `[ERROR]` lines, the four `NunchakuQwenImageLora*` nodes registered, and the `Prestartup times` line for this pack 6.7 s (14.5 s on the last start before the removal).
+- **Technical Details**: See [v3.0.3 Release Notes](https://github.com/ussoewwin/ComfyUI-QwenImageLoraLoader/releases/tag/v3.0.3)
+
+### v3.0.2
 - **Changed**: the install instructions now point at the unofficial nunchaku **1.3.1.post2** wheels. The "How to install" wheel table in the English and Chinese READMEs lists the `nunchaku-1.3.1.post2+cu13.5torch2.16-...` wheels for Windows/Linux and Python 3.13/3.14 from [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial); the 1.3.1.post1 wheel filenames were replaced. nunchaku 1.3.1.post2 is a bug-fix release of the 1.3.1 line from upstream issue review: `kernels::cast` bounds (#963), non-contiguous tensor interop (#938), `rotary_emb` error handling (#932), `wtscale` persistence (#862) and the `sm_90` INT4 gate (#950). No node code changed in this release.
 - **Technical Details**: See [v3.0.2 Release Notes](https://github.com/ussoewwin/ComfyUI-QwenImageLoraLoader/releases/tag/v3.0.2)
 

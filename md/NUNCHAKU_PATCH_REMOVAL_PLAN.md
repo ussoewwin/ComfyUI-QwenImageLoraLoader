@@ -1,269 +1,166 @@
-# Plan: removing obsolete Nunchaku patches from ComfyUI-QwenImageLoraLoader
+# Plan: removing obsolete Nunchaku and prestartup patches from ComfyUI-QwenImageLoraLoader
 
-> **Status: PLAN ONLY (not implemented).** Every line number below was measured on `ComfyUI-QwenImageLoraLoader` `main` `3fd583b` (package version `2.7.3`) against nunchaku `1.3.1.post1` (`nunchaku-unofficial` `main` `0e9be47`). Nothing in this document has been applied yet; changes, commit, push and live deployment happen only on explicit instruction.
+> **Status (updated 2026-12-30, at the v3.0.5 release)**:
+> - **Sections 1-2 (completed work and measured baselines): APPLIED.** All line numbers for remaining items in Sections 3-6 were measured on the `prestartup_script.py` (`176` lines) and `patches/nunchaku_patch.py` (`418` lines) shipped in `v3.0.5`.
+> - **Sections 3-6 (remaining patches and next candidates): PLAN ONLY (not implemented).** None of the remaining candidates in Sections 3-6 have been removed; each one runs only on explicit instruction.
+>
+> History: the first version of this plan was written at `3fd583b` (`2.7.3`) against `nunchaku` `1.3.1.post1`. Its core-library items were implemented in v3.0.0-v3.0.4, and the remaining `ImageProcessorKwargs` docstring patch (P1) was removed in `v3.0.5`. The sections below replace the earlier baseline and reflect the four patches that remain after v3.0.5.
 
-## 1. Purpose and scope
+## 1. Completed removals and migrations (v2.7.3 -> v3.0.5)
 
-The core Nunchaku library now implements the fixes that this node pack originally carried as monkey patches (`nunchaku` `1.3.1` / `1.3.1.post1`, upstream fork `ussoewwin/nunchaku-unofficial`). Keeping the old patches overrides the fixed core functions and hides their behavior, and one of them (manual planar LoRA injection) is actively incompatible with the current core block `forward` signature when it lands on the wrong class.
+| Item from the original plan or later audits | Commit(s) | Release / tag | What was removed or changed | Status |
+|---|---|---|---|---|
+| `SVDQW4A4Linear.from_linear` lazy-Linear patch (`apply_svdqw4a4_lazy_linear_patch`, `_patched_svdqw4a4_from_linear`) | `d8813ba` | v3.0.0 | Removed from `patches/nunchaku_patch.py`; core `SVDQW4A4Linear.from_linear` runs unpatched | Released |
+| `copy_params_into` safe CPU-offload patch (`apply_nunchaku_copy_params_patch`, `_safe_copy_params_into`) | `aae1dc9` | v3.0.1 | Removed from `patches/nunchaku_patch.py`; core `nunchaku.utils.copy_params_into` runs unpatched | Released |
+| Qwen VL `CausalLM` docstring patch (`transformers_qwen_vl_docstring_patch.py`) | `f361c44` | v3.0.3 | Removed `patches/transformers_qwen_vl_docstring_patch.py` (248 lines) and its `prestartup_script.py` wiring (15 lines) | Released |
+| Manual planar block-forward patch (`forward_with_manual_planar_injection`) and QwenImage modulation LoRA migration | `2689e6d` (tag HEAD `6605cfc9`) | v3.0.4 (annotated tag object `5cfdb1e4e528747fdb6b633965ce3337ce47feda`) | Removed the planar block forward replacement; modulation LoRA (`img_mod[1]` / `txt_mod[1]`) now uses core `AWQW4A16Linear.add_lora_delta` / `clear_lora_deltas` | Released |
+| `ImageProcessorKwargs` `get_args_doc_from_source` wrapper + subprocess import probe (P1 in this plan) | `fe10089` | v3.0.5 | Deleted `patches/transformers_image_processor_kwargs_patch.py` (262 lines) and removed its `prestartup_script.py` wiring (22 lines: `_IP_KWARGS_PATCH_PATH` and the `try` block that loaded and applied it). `prestartup_script.py` went from 198 to 176 lines. | Released in v3.0.5 |
 
-Goal of this plan:
+### 1.1 Verified result of the ImageProcessorKwargs removal (v3.0.5)
 
-1. Remove the ComfyUI-QwenImageLoraLoader monkey patches whose fixes exist in Nunchaku core (`SVDQW4A4Linear.from_linear` lazy-linear fix, `copy_params_into` hardening, and the manual planar block-forward replacement).
-2. Route QwenImage modulation LoRA (`img_mod[1]` / `txt_mod[1]`) through the core hook `AWQW4A16Linear.add_lora_delta` / `clear_lora_deltas` **before** removing the planar block-forward patch.
-3. Keep the patches that target `ComfyUI-nunchaku` (the plugin) or ComfyUI itself, which the core library does not implement.
+All runtime checks below were run on live ComfyUI `0.50.0` (Python `3.14.11`, PyTorch `2.16.0+cu135`, RTX 5060 Ti, `nunchaku` `1.3.1.post2`, `transformers` `5.27.1`).
 
-### 1.1 Measured environment and baselines
+- Static checks before deployment: `prestartup_script.py` `py_compile` passed with `PYTHONDONTWRITEBYTECODE=1`; 0 residual references to `ImageProcessorKwargs`, `IP_KWARGS`, `transformers_image_processor_kwargs` or `_ip_kwargs` in `prestartup_script.py`; CRLF preserved (176 CRLF lines, 0 bare LF); `git diff --check` clean. File changes in commit `fe10089`: 2 files changed, 284 deletions(-).
+- Live deployment: `prestartup_script.py` synced as a file copy to live `custom_nodes/ComfyUI-QwenImageLoraLoader` keeping the live copy's existing LF EOL (text identical to the repo file, 176 LF lines, 0 CR); `live/patches/transformers_image_processor_kwargs_patch.py` deleted; 2 stale `.pyc` files for the removed module deleted from `live/patches/__pycache__`. Pre-edit live backups were saved outside the repository.
+- Restart and startup log (`user/comfyui.log`, startup `2026-12-30 18:02:43`):
+  - Restart was issued via ComfyUI-Manager `POST /manager/reboot` (`os.execv` re-exec, same cwd and environment). MCP `restart_comfyui` itself refuses to relaunch local processes on Windows by design and leaves the server running.
+  - `Prestartup times for custom nodes` for `ComfyUI-QwenImageLoraLoader`: **`0.0 seconds`** (compared with **`17.5 seconds`** at the `14:47:45` startup before removal; ComfyUI-Manager's own prestartup entry was `4.4` s in the `18:02` startup).
+  - Log lines containing `ImageProcessorKwargs`: **0** (previously the skip line `ImageProcessorKwargs docstring patch skipped ...` was printed on every start).
+  - `apply_rotary_emb compat armed` still logs as expected because P2 was intentionally kept out of scope for this release.
+  - `Traceback (most recent call last)` lines across the whole startup and verification run: **0**.
+  - Node registration via `/object_info`: `NunchakuQwenImageLoraLoader`, `NunchakuQwenImageLoraStackV1`, `V2`, `V3`, `NunchakuZImageTurboLoraStackV1`, `NunchakuZImageTurboLoraStackV4` and `Krea2ControlNetLoraLoader` all present and registered.
+- Live generation via ComfyUI MCP `enqueue_workflow` (`prompt_id` `802a41f1-170e-4f6c-9b41-5bd7b72eaf26`):
+  - Graph source: the maintainer's Z-Image-Turbo workflow JSON file as saved after their own `ImpactSwitch` re-wiring fix (`ImpactSwitch` node removed from the positive prompt path, `ShowText` connected directly to `Text Concatenate`), 27 active nodes, `NunchakuZImageTurboLoraStackV4` with `lora_name_1 = zit\retro_scifi-90s_anime_style_Z_image_turbo.safetensors` at strength `1.0`.
+  - Result: `status_str = success`, `completed = True`, execution wall time `48.96` s (`Prompt executed in 48.96 seconds`).
+  - LoRA log lines: `Slot 1: ... APPLIED OK` and `Layers Applied: 150 (Attention/MLP)`, `Modulation Patched: 0 (AWQ add_lora_delta)`.
+  - Output images visually inspected: correct 1990s anime cell-shading style of the LoRA with all prompt elements present (blonde woman, blue circular chest light, red roses, mechanical background).
+  - Note on saved filename numbering: after the server restart the output counter restarted, so `HSWQSaveImage` wrote `ComfyUI_16590.png` over an older same-named file from earlier that day (standard workflow output behavior, not a manual file edit).
 
-| Item | Measured value (2026-12-28) |
+### 1.2 Where the migrated modulation path lives now (measured on `6605cfc9`, unchanged in v3.0.5)
+
+- `nunchaku_code/lora_qwen.py:1634-1659` (`compose_loras_v2` application loop):
+  - `:1634` `is_awq_w4a16` and `:1635` `is_modulation_layer` (`"img_mod" in resolved_name or "txt_mod" in resolved_name`).
+  - `:1641-1653` modulation branch calls `mod.add_lora_delta(final_A, final_B, scale=1.0)` at `:1649` (strength is already baked into `final_B`) and logs an error and skips if `add_lora_delta` is missing (`:1650-1653`).
+  - `:1655-1657` registers `model._lora_slots[resolved_name] = {"type": "awq_mod_delta"}`.
+  - `:1660-1661` non-modulation layers still call `_apply_lora_to_module(module, final_A, final_B, resolved_name, model)`.
+- `nunchaku_code/lora_qwen.py:1855-1938` (`reset_lora_v2`):
+  - `:1859-1861` clears `clear_lora_deltas()` on every `img_mod`/`txt_mod` module that has the method, before the `_lora_slots` early-return guard (`:1863-1866`).
+  - `:1925-1928` `module_type == "awq_mod_delta"` branch also calls `module.clear_lora_deltas()`.
+- `_nunchaku_lora_bundle` and `module.forward = _awq_lora_forward` (`nunchaku_code/lora_qwen.py:1131`, `:1181`) remain only for the non-modulation `AWQW4A16Linear` fallback path and are part of the LoRA feature itself, not a compatibility patch to strip.
+
+### 1.3 File sizes after v3.0.5
+
+- `patches/nunchaku_patch.py`: 418 lines (CRLF), unchanged from v3.0.4.
+- `prestartup_script.py`: 176 lines (CRLF in the repo, LF in the live file copy); it no longer references `ImageProcessorKwargs`.
+- `patches/transformers_image_processor_kwargs_patch.py` and `patches/transformers_qwen_vl_docstring_patch.py`: **deleted**; `patches/` now contains only `nunchaku_patch.py`.
+- `__init__.py`: 158 lines (CRLF) with `__version__ = "3.0.5"` in the release; calls `apply_nunchaku_patch()` at `:57` and logs on `:58-66` (log text still mentions `"Z-Image lazy Linear fix"` and `"apply_rotary_emb compat when needed"`).
+
+## 2. Measured environment at v3.0.5 (2026-12-30)
+
+| Item | Measured value |
 |---|---|
-| This node pack (repo) | `ussoewwin/ComfyUI-QwenImageLoraLoader`, `main` `3fd583b` = `origin/main` (`__version__` = `2.7.3` at `__init__.py:5`, `pyproject.toml` `version = "2.7.3"`) |
-| Working tree | clean before this plan file was created; this plan file is the only untracked addition |
-| Core library | `nunchaku` `1.3.1.post1` (installed in both live Python 3.14 and the 3.13 environment; `from nunchaku.__version__ import __version__` reports `1.3.1.post1`) |
-| Core hook presence | `hasattr(nunchaku.models.linear.AWQW4A16Linear, "add_lora_delta")` is `True` in both environments |
-| `ComfyUI-nunchaku` plugin (live) | `3a8a3a8` (plugin working tree has pre-existing local modifications, not touched by this plan) |
-| ComfyUI | `0.50.0`; `comfy/ldm/qwen_image/model.py` exports native `apply_rotary_emb` |
+| This node pack (repo) | `ussoewwin/ComfyUI-QwenImageLoraLoader`, release `v3.0.5` (`__init__.py:5` `__version__ = "3.0.5"`, `pyproject.toml` `version = "3.0.5"`) |
+| Core library (embedded Python 3.14) | `nunchaku` `1.3.1.post2` (distribution `1.3.1.post2+cu13.5torch2.16`); `Requires-Dist` includes `transformers>=5.27.1` (verified via `importlib.metadata.requires("nunchaku")`) |
+| `ComfyUI-nunchaku` plugin (live) | HEAD `3a8a3a8` (2026-08-29); plugin files referenced below were not modified by this repository (`models/zimage.py` mtime 2026-03-26, `model_patcher/zimage.py` and `models/qwenimage.py` mtime 2026-03-21) |
+| ComfyUI | `0.50.0`; `comfy/ldm/qwen_image/model.py:58` exports native `apply_rotary_emb` |
+| `transformers` | `5.27.1` (in `python_embeded`) |
 | GPU / PyTorch | NVIDIA GeForce RTX 5060 Ti, torch `2.16.0+cu135` |
-| Key file sizes | `patches/nunchaku_patch.py` 662 lines; `prestartup_script.py` 213 lines; `nunchaku_code/lora_qwen.py` 1867 lines; `wrappers/qwenimage.py` 544 lines; `__init__.py` 157 lines |
 
-### 1.2 Non-goals
+## 3. Inventory of remaining external patches (measured on v3.0.5)
 
-- Do **not** modify `nunchaku` core (`csrc/`, `src/`, or its Python files) or `ComfyUI-nunchaku` (the plugin).
-- Do **not** remove `transformers_qwen_vl_docstring_patch.py` (already removed), `transformers_image_processor_kwargs_patch.py`, or the source-encoding rescue in `prestartup_script.py` (they are nunchaku-independent).
-- Do **not** touch live ComfyUI (no prompt submission, no restart, no file writes to a live custom_nodes copy) until explicitly instructed.
+There are **four** remaining patches applied to modules outside this package (`module.forward = _awq_lora_forward` in `lora_qwen.py` is internal LoRA application logic and is not counted):
 
----
+| # | Patch | File and current lines | Call site(s) | Measured behavior on this host | Decision |
+|---|---|---|---|---|---|
+| P2 | Qwen `apply_rotary_emb` shim (`apply_rope1` alias + import finder) | `patches/nunchaku_patch.py`: constants `:16`, `:18`; patterns `:20-28`; helpers `_rotary_compat_disabled_by_env` .. `_install_rotary_alias` `:30-120`; `_RotaryAliasLoader` `:123-140`; `_RotaryCompatFinder` `:143-164`; `apply_qwen_image_apply_rotary_emb_compat` `:167-204` (together `:16`, `:18-204`); call inside `apply_nunchaku_patch` at `:412` and in return at `:418` | `prestartup_script.py:145`, `:157-165`, `:167-176` (prestartup) and `patches/nunchaku_patch.py:412` (package `__init__.py` import) | **No-op on this host, but still inserts a meta_path finder.** At prestartup it logs `apply_rotary_emb compat armed: alias applies when comfy.ldm.qwen_image.model is imported` and calls `sys.meta_path.insert(0, _RotaryCompatFinder())` (`:195`) - still observed at `18:02:46` on v3.0.5. When `comfy.ldm.qwen_image.model` is imported, `_install_rotary_alias` (`:99-103`) hits native `apply_rotary_emb` (`comfy/ldm/qwen_image/model.py:58`) and logs `apply_rotary_emb compat skipped: ComfyUI already exports apply_rotary_emb`. Plugin `models/qwenimage.py:26` imports `apply_rotary_emb` from `comfy.ldm.qwen_image.model` and succeeds natively. | **NEXT CANDIDATE** (remove only if dropping support for older ComfyUI builds that do not export `apply_rotary_emb` is accepted) |
+| P3 | Z-Image `fuse_to_svdquant_linear` lazy-Linear replacement + retry timers | `patches/nunchaku_patch.py`: `_make_patched_fuse_to_svdquant_linear` `:218-253`, `apply_nunchaku_zimage_fuse_lazy_linear_patch` `:292-315`, `schedule_nunchaku_zimage_fuse_patch_retries` `:318-334`; call sites in `apply_nunchaku_patch` `:413`, `:415-416` | `__init__.py:57` -> `apply_nunchaku_patch()` (`:406-418`) | **Active, but bypassed on the standard `NunchakuZImageDiTLoader` path.** Startup log: `Patched fuse_to_svdquant_linear in ...custom_nodes\ComfyUI-nunchaku.models.zimage for ComfyUI lazy Linear.` Plugin `models/zimage.py:213` calls `fuse_to_svdquant_linear(orig_ff.w1, orig_ff.w3, **kwargs)` and raises `TypeError` at `:67-69` only when `"torch_dtype"` is absent from `kwargs` and `weight is None` (`:62-69`). In the `NunchakuZImageDiTLoader` path, `nodes/models/zimage.py:148` calls `model_config.get_model(patched_sd, "", torch_dtype=torch_dtype)` (`torch_dtype` is `bfloat16` or `float16`, `:139` / `:143`); `model_configs/zimage.py:50-75` forwards `**kwargs` to `patch_model` at `:71-73`, which passes `**kwargs` to `ComfyNunchakuZImageFeedForward` (`models/zimage.py:213`). `torch_dtype` therefore always reaches `fuse_to_svdquant_linear`, and the patched `weight is None` branch is not reached on this path. The retry timer (`:318-334`) starts a `threading.Timer` thread after `0.05` s and reschedules every `0.25` s up to 24 times until both `fuse` and `fast_disk` report patched. | **CANDIDATE AFTER P2** (separate commit, gated on a live Z-Image run via ComfyUI MCP) |
+| P4 | `ZImageModelPatcher.__init__` `fast_disk` keyword wrapper | `patches/nunchaku_patch.py:337-403`; call site `:414`, checked in retry condition `:329` | `__init__.py:57` -> `apply_nunchaku_patch()` | **Active and required today.** Plugin `model_patcher/zimage.py:96` has signature `(self, model, load_device, offload_device, size=0, weight_inplace_update=False)` without `fast_disk`, and its `clone()` (`:108-119`) calls `ModelPatcher.clone(self)` at `:116`. ComfyUI 0.50 `comfy/model_patcher.py:448` calls `class_(..., weight_inplace_update=self.weight_inplace_update, fast_disk=self.fast_disk)`. Without P4, `model.clone()` raises `TypeError` (needed by `EasyCache`, LoRA stack nodes, and other `clone()` callers). Startup log confirms it applies: `Patched ZImageModelPatcher.__init__ for ComfyUI >= 0.38 fast_disk clone kwarg.` | **KEEP** (remove only after the plugin itself accepts `fast_disk` or overrides `clone`) |
+| P5 | Source-encoding rescue for non-UTF-8 `.py` files | `prestartup_script.py:17-142` (hook `_install_source_encoding_rescue` wraps `SourceFileLoader.get_code` and `source_to_code`), installed at `:135-141` | Module top level (`prestartup_script.py:135-141`), prestartup only | Installs global import-loader wrappers (`get_code.__hswq_encoding_rescue__`, `source_to_code.__hswq_encoding_rescue__`). Wraps Python's source loader for all packages in the process, not just Nunchaku. Only runs decode fallback on `SyntaxError` containing `codec can't decode` / `unicode error`, and logs every rescued file. | **KEEP by default** (Nunchaku-independent; optional separate decision only on explicit instruction) |
 
-## 2. Inventory: what is patched and what happens to it
+`__init__.py` call site details (measured): `from .patches.nunchaku_patch import apply_nunchaku_patch` at `__init__.py:56`, `if apply_nunchaku_patch():` at `:57`, success log at `:58-61` (`:59` mentions `"Z-Image lazy Linear fix"`, `:60` mentions `"apply_rotary_emb compat when needed"`), failure warning at `:63-66` (`:64-65` mention `fuse_to_svdquant_linear` / `ZImageModelPatcher`).
 
-`apply_nunchaku_patch()` (`patches/nunchaku_patch.py:617-661`) is called from `__init__.py:56-58`. `prestartup_script.py:160-167` (path const at `:145`) loads `patches/nunchaku_patch.py` as a standalone module and calls `apply_qwen_image_apply_rotary_emb_compat()` at `prestartup_script.py:204-213`.
+## 4. Remaining removal plan (PLAN ONLY)
 
-| Patch / function in `patches/nunchaku_patch.py` | Call site in `apply_nunchaku_patch` | Decision | Reason (measured) |
-|---|---|---|---|
-| `apply_svdqw4a4_lazy_linear_patch` (`:292-306`) replacing `SVDQW4A4Linear.from_linear` (`_patched_svdqw4a4_from_linear` at `:220-251`), flag `_svdq_from_linear_patched` (`:14`) | `:623` | **REMOVE** | ComfyUI-QwenImageLoraLoader's patch raises `TypeError("SVDQW4A4Linear.from_linear: linear.weight is None; pass torch_dtype= ...")` at `:234-237` when `weight` is `None` and `torch_dtype` is omitted. Core `SVDQW4A4Linear.from_linear` (`nunchaku/models/linear.py` L136-172) instead falls back to `torch_dtype=bfloat16` — ComfyUI-QwenImageLoraLoader's patch overrides and hides this core fix. Device fallback also differs: ComfyUI-QwenImageLoraLoader uses `comfy.model_management.get_torch_device()` via `_torch_device_fallback()` (`:243`), core uses `torch.cuda.current_device()` (CPU when CUDA unavailable). |
-| `apply_nunchaku_copy_params_patch` (`:519-545`) replacing `copy_params_into` (`_safe_copy_params_into` at `:474-516`), flag `_copy_params_patched` (`:18`) | `:626` | **REMOVE** | Core `copy_params_into` (`nunchaku/utils.py:336-387`) already matches parameters/buffers/modules by name (positional fallback) and resets `wtscale` (`1.0` for `nvfp4`, else `None`) without asserting. Minor measured difference: ComfyUI-QwenImageLoraLoader's version writes `md.wtscale` on every `md` in `zip(src.modules(), dst.modules())` fallback; core checks `hasattr(md, "wtscale")`. Both pass existing behavior. |
-| Planar forward replacement `forward_with_manual_planar_injection` (`:390`) assigned to `target_class.forward` (`:650`) | `apply_nunchaku_patch` block `:632-656` | **REMOVE** (only after Section 3 wiring) | Superseded by `AWQW4A16Linear.add_lora_delta`. Also unsafe when it lands on the core class (Section 2.1). |
-| `apply_qwen_image_apply_rotary_emb_compat` (`:169-206`, helpers `:32-206`) | `:622`, plus `prestartup_script.py:204-213` | **KEEP by default** (optional removal only as a pair, Section 2.2) | ComfyUI 0.50 already has native `apply_rotary_emb`, so the shim returns "already present" and is a no-op. Removing it requires deleting both call sites together. |
-| `apply_nunchaku_zimage_fuse_lazy_linear_patch` (`:345-368`) + `schedule_nunchaku_zimage_fuse_patch_retries` (`:371-387`) + `_make_patched_fuse_to_svdquant_linear` (`:254-289`) | `:624`, `:627-628` | **KEEP** | Patches `fuse_to_svdquant_linear` in `ComfyUI-nunchaku` `models/zimage.py` (`:42`), which does not exist in Nunchaku core (measured: 0 matches in core). |
-| `apply_nunchaku_zimage_fast_disk_patch` (`:548-614`) | `:625` | **KEEP** | `ZImageModelPatcher.__init__` in plugin `model_patcher/zimage.py` does not accept `fast_disk` while ComfyUI 0.50 `ModelPatcher.clone` passes it. Core Nunchaku does not cover it. |
-| Shared helpers `_torch_device_fallback` (`:209-217`), `_module_name` (`:312-318`), `_is_stub_module` (`:321-332`), `_safe_target_getattr` (`:335-342`), and constant `_STUB_MODULE_PREFIXES` (`:309`) | — | **KEEP** (do **not** delete with `from_linear`) | `_torch_device_fallback` is used at `:243` (`from_linear`) **and** at `:277` inside `_make_patched_fuse_to_svdquant_linear` (kept). `_STUB_MODULE_PREFIXES` is used by `_is_stub_module` (`:332`); `_module_name` / `_is_stub_module` / `_safe_target_getattr` are used by kept `fuse` (`:351-358`) and `fast_disk` (`:575-577`) patches (stub-module protection, v2.7.3). Deleting them breaks kept patches with `NameError`. |
+P2 and P3 are independent of each other: removing P2 does not change P3's targets, and removing P3 does not change P2's targets. Each candidate below is its own commit on explicit instruction.
 
-### 2.1 Why the planar patch must go (and what it does today)
+### Candidate 1: Remove P2 (`apply_rotary_emb` shim)
 
-Measured behavior of `apply_nunchaku_patch` when locating `NunchakuQwenImageTransformerBlock` (`:633-650`):
+#### C1.1 `patches/nunchaku_patch.py` deletions and edits
 
-1. `from nunchaku.models.qwenimage import NunchakuQwenImageTransformerBlock` (`:635`) — **this module path does not exist in core** (core class is at `nunchaku.models.transformers.transformer_qwenimage`). It raises `ImportError` and is swallowed.
-2. Fallback scan (`:642-646`): iterates `sys.modules` for `"qwenimage" in module_name and hasattr(module, "NunchakuQwenImageTransformerBlock")` and **breaks on the first match**.
-   - Order A (normal ComfyUI startup: `ComfyUI-nunchaku` plugin `models/qwenimage` loaded before ComfyUI-QwenImageLoraLoader): `target_class` = **plugin** block. Planar forward replaces the plugin block's `forward` (whose `img_mod[1]` / `txt_mod[1]` are `AWQW4A16Linear`, plugin `models/qwenimage.py:30,376,385`). Modulation LoRA works only here because `forward_with_manual_planar_injection` reads `img_mod[1]._nunchaku_lora_bundle` (`:406-412`, `:417-423`).
-   - Order B (`nunchaku` core `transformer_qwenimage` appears in `sys.modules` before plugin `models/qwenimage`): `target_class` = **core** block. Core `NunchakuQwenImageTransformer2DModel` calls block `forward` with `joint_attention_kwargs=` and `modulate_index=` (`nunchaku/models/transformers/transformer_qwenimage.py:580-581`), which `forward_with_manual_planar_injection` (`:390-398`) does **not** accept → `TypeError: ... got an unexpected keyword argument 'joint_attention_kwargs'`. Meanwhile the plugin block is left unpatched, so modulation LoRA silently does nothing on plugin models.
-3. Even in Order A, the `compose_loras_v2` modulation branch (`lora_qwen.py:1640-1657`) sets `mod._nunchaku_lora_bundle` **without** registering a `_lora_slots` entry (`_lora_slots` entries are only added inside `_apply_lora_to_module` at `lora_qwen.py:1183-1186`, `:1227-1243`, which the modulation branch skips). Therefore `reset_lora_v2` (which iterates `model._lora_slots`) never clears `_nunchaku_lora_bundle` on modulation layers → **modulation LoRA cannot be reset and accumulates/sticks across LoRA changes**.
+Delete (line numbers measured on v3.0.5):
+- `_qwen_apply_rotary_emb_compat_applied` (`:16`)
+- Everything from `_ROTARY_SHIM_TAG = ...` through the end of `apply_qwen_image_apply_rotary_emb_compat` (`:18-204`, inclusive). This removes all P2 helpers including `_find_nunchaku_qwenimage_py` (`os` usage) and `_NUNCHAKU_QWENIMAGE_APPLY_ROTARY_PATTERNS` (`re` usage).
+- Unused imports left behind by P2 removal (verified on v3.0.5 line numbers): `re` (`:7`, used only at `:21` and `:25`) and `os` (`:6`, used only at `:31` and `:53-58`) are used exclusively inside the deleted P2 block, so remove `import os` and `import re`. Keep `inspect` (`:4`, used by `apply_nunchaku_zimage_fast_disk_patch` at `:383`). Verify remaining imports with `grep` after editing.
+- Update `apply_nunchaku_patch()` (`:406-418`):
+  - Docstring (`:407-410`) to describe only what remains after the edit (`fast_disk` compatibility, and `fuse_to_svdquant_linear` if P3 is still present).
+  - Remove `rotary_compat = apply_qwen_image_apply_rotary_emb_compat()` (`:412`).
+  - Change `return rotary_compat or lazy_fuse or fast_disk_ok` (`:418`) to `return lazy_fuse or fast_disk_ok` (or `return fast_disk_ok` once P3 is also removed).
 
-### 2.2 Rotary shim handling (default: keep)
+**Do not delete shared helpers when removing only P2 (while P3 is kept):**
+- `_torch_device_fallback` (`:207-215`) - used by `_make_patched_fuse_to_svdquant_linear` at `:241`.
+- `_STUB_MODULE_PREFIXES` (`:256`), `_module_name` (`:259-265`), `_is_stub_module` (`:268-279`), `_safe_target_getattr` (`:282-289`) - used by P3 (`:297-306`) and P4 (`:364` and `:366`).
 
-`apply_qwen_image_apply_rotary_emb_compat` (`patches/nunchaku_patch.py:169-206`) is called from **two** places:
+#### C1.2 `prestartup_script.py` deletions and edits
 
-1. `apply_nunchaku_patch()` at `patches/nunchaku_patch.py:622` (module `__init__.py` import path).
-2. `prestartup_script.py:204-213` via the standalone module loaded at `prestartup_script.py:160-167` (runs before `__init__.py`).
+- Once P2 is removed, nothing loads files from `patches/` during prestartup.
+- Delete `_PATCH_DIR` (`:144`), `_NUNCHAKU_PATCH_PATH` (`:145`), `_load_patch_module` (`:148-154`), `_patch_module` load (`:157-165`), and the rotary apply block (`:167-176`).
+- Top docstring (`:1-6`, currently describes `apply_rotary_emb` injection): rewrite to describe only P5 (source-encoding rescue, kept by default).
+- Imports: after the above deletion `importlib` (`:7`) and `importlib.util` (`:9`) have no remaining users in this file (`importlib.machinery` at `:8` is still used by P5). Remove `import importlib` and `import importlib.util` and verify with `grep`.
+- After C1, `prestartup` runs only P5 and touches neither `sys.meta_path` nor `transformers` (the `apply_rotary_emb compat armed` line disappears from startup logs).
 
-On this host ComfyUI 0.50 provides `apply_rotary_emb` natively, so the shim is a no-op (`skipped: ComfyUI already exports apply_rotary_emb`). Default decision in this plan: **keep it** (it costs one function call per startup and protects environments with older ComfyUI that still import `apply_rotary_emb` from ComfyUI's nunchaku plugin sources). If its removal is instructed as well, delete both call sites (`prestartup_script.py:204-213` and `patches/nunchaku_patch.py:622`) together with its helpers (`:17,20-30,32-206`) and `prestartup_script.py` `_patch_module` load (`:145` `_NUNCHAKU_PATCH_PATH`, `:159-167`). Keep `prestartup_script.py` `_load_patch_module` (`:150-157`) and `_PATCH_DIR` (`:144`) — they are still used by the docstring and ImageProcessorKwargs patch loaders at `:170` and `:187`.
+#### C1.3 `__init__.py` log text update
 
----
+Update the log strings in `__init__.py:58-66` to drop `"apply_rotary_emb compat when needed"` (`:60`). Keep calling `apply_nunchaku_patch()` at `:57` while P3 or P4 remains.
 
-## 3. Migration of modulation LoRA to `AWQW4A16Linear.add_lora_delta`
+### Candidate 2: Remove P3 (`fuse_to_svdquant_linear` lazy-Linear patch)
 
-### 3.1 Hook contract (core, `nunchaku/models/linear.py`)
+Run as its own commit so it can be reverted independently, gated on a live Z-Image run.
 
-Measured in `1.3.1.post1` (`nunchaku/models/linear.py`):
+- Delete from `patches/nunchaku_patch.py`:
+  - `_make_patched_fuse_to_svdquant_linear` (`:218-253`)
+  - `apply_nunchaku_zimage_fuse_lazy_linear_patch` (`:292-315`)
+  - `_torch_device_fallback` (`:207-215`) - its only remaining caller is `_make_patched_fuse_to_svdquant_linear` at `:241`
+- Convert the retry helper to `fast_disk` only (`schedule_nunchaku_zimage_fuse_patch_retries` at `:318-334`):
+  - Rename it to `schedule_nunchaku_zimage_fast_disk_patch_retries`.
+  - Inside `try_once`, keep only `fast_disk_ok = apply_nunchaku_zimage_fast_disk_patch()` and retry until `fast_disk_ok` (`if fast_disk_ok: return`, retry while `attempt < 24`), removing the `fuse_ok` check and the `if fuse_ok: apply_nunchaku_zimage_fast_disk_patch()` nesting.
+- In `apply_nunchaku_patch()` (`:406-418`):
+  - Remove `lazy_fuse = apply_nunchaku_zimage_fuse_lazy_linear_patch()` (`:413`).
+  - Change `if not lazy_fuse or not fast_disk_ok:` (`:415`) to `if not fast_disk_ok:` and call `schedule_nunchaku_zimage_fast_disk_patch_retries()` (`:416`).
+  - Change `return lazy_fuse or fast_disk_ok` (or `return rotary_compat or lazy_fuse or fast_disk_ok` if P2 is still present) to drop `lazy_fuse`.
+  - Update the docstring (`:407-410`) and `__init__.py:59` (`"Z-Image lazy Linear fix, "`) so only the remaining patches are mentioned.
+- Keep `_STUB_MODULE_PREFIXES` / `_module_name` / `_is_stub_module` / `_safe_target_getattr`: P4 still uses `_is_stub_module` (`:364`) and `_safe_target_getattr` (`:366`), and `_is_stub_module` uses `_module_name`, which uses `_STUB_MODULE_PREFIXES`.
 
-- `AWQW4A16Linear.forward` (`:389-399`):
-  ```python
-  lora_deltas = getattr(self, "lora_deltas", None)
-  if lora_deltas:
-      orig_shape = x.shape
-      x_flat = x.reshape(-1, self.in_features)
-      delta = None
-      for a, b, scale in lora_deltas:
-          term = (x_flat.to(dtype=a.dtype) @ a.t()) @ b.t() * scale
-          delta = term if delta is None else delta + term
-      delta = delta.reshape(*orig_shape[:-1], self.out_features).to(dtype=output.dtype)
-      output = output + delta.to(device=output.device)
-  ```
-- `add_lora_delta(self, lora_down, lora_up, scale=1.0)` (`:401-414`): appends `(lora_down.detach(), lora_up.detach(), float(scale))` to `self.lora_deltas`. Expects `lora_down` (`a`) shape `[rank, in_features]` and `lora_up` (`b`) shape `[out_features, rank]`.
-- `clear_lora_deltas(self)` (`:416-418`): sets `self.lora_deltas = []`.
+## 5. Non-goals for the remaining candidates
 
-### 3.2 Mathematical equivalence with planar injection
+- Do **not** touch `nunchaku` core (`site-packages/nunchaku`) or the `ComfyUI-nunchaku` plugin (`custom_nodes/ComfyUI-nunchaku`).
+- Do **not** remove P4 (`ZImageModelPatcher` `fast_disk` patch) while plugin `model_patcher/zimage.py:96` lacks `fast_disk`.
+- Do **not** remove P5 (source-encoding rescue) unless explicitly instructed in a separate change.
+- Do **not** remove the non-modulation `AWQW4A16Linear` LoRA application (`lora_qwen.py` `_awq_lora_forward`, `_nunchaku_lora_bundle`, `_lora_original_forward`, `awq_w4a16` reset branch).
+- Do **not** touch `wrappers/qwenimage.py`, `wrappers/qwenimage_v2.py` or `wrappers/zimageturbo.py` loading via `spec_from_file_location` in `nodes/lora/*.py` (dynamic loading of this pack's own wrapper files, not an external monkey patch).
 
-Both the core block (`nunchaku/models/transformers/transformer_qwenimage.py:269,273`) and the plugin block (`models/qwenimage.py:460,464`) compute:
+## 6. Verification plan for future candidates (run only on explicit instruction)
 
-```python
-img_mod_params = self.img_mod(temb)  # img_mod = nn.Sequential(SiLU, AWQW4A16Linear)
-```
+### 6.1 Static checks
 
-`forward_with_manual_planar_injection` computes (`:405-414`):
+1. `python -B -m py_compile` with `PYTHONDONTWRITEBYTECODE=1` on every changed `.py` (no `.pyc` in the repo).
+2. `git diff --check` clean. Preserve each file's existing EOL style in the repo (`patches/nunchaku_patch.py`, `prestartup_script.py`, `__init__.py` are CRLF; `md/*.md` is LF).
+3. `grep` checks:
+   - Candidate 1: `apply_qwen_image_apply_rotary_emb_compat` and `_RotaryCompatFinder` have **0 matches** in `patches/nunchaku_patch.py` and `prestartup_script.py`. Kept patches (`apply_nunchaku_zimage_fuse_lazy_linear_patch` while P3 remains, `apply_nunchaku_zimage_fast_disk_patch`) and their helpers remain present.
+   - Candidate 2: `fuse_to_svdquant_linear` and `lazy_fuse` have **0 matches** in `patches/nunchaku_patch.py` and `__init__.py` log strings; `apply_nunchaku_zimage_fast_disk_patch` and its helpers remain present.
+4. Public repository text checks for any edited `.md` or release notes: English only, zero Japanese characters, zero local absolute paths, zero internal terms. Chinese text in `zhmd/` must contain no Japanese kana.
 
-```python
-img_mod_params = self.img_mod(temb)
-input_tensor = self.img_mod[0](temb)                 # = SiLU(temb)
-lora = (input_tensor.to(dtype=A.dtype) @ A.t()) @ B.t()
-img_mod_params = img_mod_params + lora.to(dtype=img_mod_params.dtype, device=img_mod_params.device)
-```
+### 6.2 Live deployment and runtime checks (explicit instruction only)
 
-`AWQW4A16Linear` sits at `img_mod[1]`, so inside its `forward` the input `x` is exactly `SiLU(temb)`. With `scale=1.0`, `add_lora_delta` adds `((SiLU(temb)) @ A.T) @ B.T` to `img_mod(temb)` **before** the downstream `view(B, -1, 6).transpose(1, 2).reshape(B, -1)` reshape — the exact same value and position as planar injection.
+- Live path: `custom_nodes/ComfyUI-QwenImageLoraLoader` is a file-copy deployment (not a git checkout). Sync only changed files and preserve each file's live EOL (currently LF for `prestartup_script.py`); back up pre-edit live files outside the repository. Never push from live or move git refs in live.
+- Runtime tests: run models **only via ComfyUI MCP** (`source_comfyui_*` tools). Do not run custom model-forward scripts inside ComfyUI's process.
+- ComfyUI restart on Windows: `source_comfyui_restart_comfyui` (action `restart`) refuses local relaunch on Windows by design. Restart via ComfyUI-Manager `POST /manager/reboot` with `Content-Type: application/json` (it re-execs `sys.executable` with `sys.argv` minus `--windows-standalone-build`, preserving cwd and environment); confirm `/system_stats` returns `0.50.0` before continuing.
 
-**`scale` must be `1.0`** because `compose_loras_v2` already bakes LoRA strength into `all_B_scaled` (`(B * scale)` at `lora_qwen.py:1585`, concatenated into `final_B` at `:1623`).
+**Candidate 1 acceptance checks:**
+1. Startup log contains 0 `apply_rotary_emb compat armed` and 0 `apply_rotary_emb compat` lines; `comfy/ldm/qwen_image/model.py` `apply_rotary_emb` is native.
+2. `Prestartup times for custom nodes` for this pack stays near `0.0` seconds (record the exact measured value).
+3. QwenImage model loading (which uses `from comfy.ldm.qwen_image.model import ... apply_rotary_emb` in plugin `models/qwenimage.py:26`) and the maintainer's Z-Image workflow both run successfully via ComfyUI MCP, and `model.clone()` (through `EasyCache`) raises no `TypeError`.
 
-**`x.dtype` note**: `add_lora_delta` computes `(x_flat.to(a.dtype) @ a.t())` (FP16 matmul when `A` is FP16, then cast back to `output.dtype`), identical to planar's `input_tensor.to(dtype=A.dtype) @ A.t()`. Both use `x` (`SiLU(temb)`), not `temb`.
-
-### 3.3 Files and exact changes (line numbers at baseline `3fd583b`)
-
-#### A. `nunchaku_code/lora_qwen.py`
-
-1. **Modulation application branch (`:1640-1658`)** — replace ad-hoc attribute storage with core hook:
-   - Replace `mod._nunchaku_lora_bundle = (final_A, final_B)` (`:1648`) with:
-     ```python
-     if hasattr(mod, "add_lora_delta"):
-         mod.add_lora_delta(final_A, final_B, scale=1.0)
-     else:
-         # Only reachable if nunchaku core lacks the hook (pre-1.3.1 core); log and skip rather than silently doing nothing
-         logger.error(f"[AWQ_MOD] {resolved_name}: AWQW4A16Linear.add_lora_delta not available (nunchaku core too old)")
-         continue
-     ```
-   - Remove the `_lora_original_forward` restore block (`:1650-1653`): this branch never wraps `mod.forward`, and restoring an old `_lora_original_forward` here could strip a wrapper from another path.
-   - Remove `mod._is_modulation_layer = True` (`:1656`) and the unreachable `if is_awq_w4a16 and is_modulation_layer:` inside `else:` (`:1662-1663` — `is_modulation_layer` is constant between `:1634` and `:1662`, so the inner check in `else` is dead code).
-   - Keep `should_apply_awq_mod` gating (`:1577-1589`): when `apply_awq_mod` is False / `"auto"` with default disabled, `all_A` stays empty and `continue` skips modulation as before. Behavior for `apply_awq_mod=False` (e.g. Z-Image loaders) is unchanged.
-   - **Register in `_lora_slots` with a dedicated type** right after `add_lora_delta` so `model._lora_slots` reflects applied work:
-     ```python
-     if not hasattr(model, "_lora_slots"):
-         model._lora_slots = {}
-     model._lora_slots[resolved_name] = {"type": "awq_mod_delta"}
-     ```
-     Consequences (measured against `lora_qwen.py`):
-     - `wrappers/qwenimage.py:352` and `wrappers/qwenimage_v2.py:261` `has_slots` retry guards stay `True` when modulation LoRA is applied (no spurious full recompose).
-     - `set_lora_strength_v2` (`:1776-1796`) and any `proj_up` scaling loop skip entries with `"base_rank" not in info` (`:1789`) → `awq_mod_delta` entries are not touched (safe).
-
-2. **`reset_lora_v2` (`:1799-1868`)** — must clear core `lora_deltas` **unconditionally**:
-   - Current early return at `:1801`:
-     `if not hasattr(model, "_lora_slots") or not model._lora_slots: return`
-     would skip clearing core deltas if `_lora_slots` is empty (e.g. after partial clear or external call).
-   - Required structure:
-     ```python
-     def reset_lora_v2(model: nn.Module) -> None:
-         # 1) Always clear core AWQW4A16Linear LoRA deltas on modulation linears, independent of _lora_slots
-         for mod_name, mod in model.named_modules():
-             if ("img_mod" in mod_name or "txt_mod" in mod_name) and hasattr(mod, "clear_lora_deltas"):
-                 mod.clear_lora_deltas()
-
-         # 2) Keep the original _lora_slots guard for the other slot types
-         if not hasattr(model, "_lora_slots") or not model._lora_slots:
-             # still ensure model-level flags are consistent
-             model._lora_strength = 1.0
-             return
-         ...
-     ```
-   - Add an explicit branch inside the `reset_lora_v2` loop for `module_type == "awq_mod_delta"` (call `module.clear_lora_deltas()` if present — already covered by step 1, belt-and-braces) and remove `"_nunchaku_lora_bundle"` / `"_is_modulation_layer"` cleanup only for paths that no longer set them (keep cleanup of legacy attributes in the `awq_w4a16` branch at `:1854` for compatibility with non-modulation AWQ `_awq_lora_forward` at `:1131-1177`, which still uses `_nunchaku_lora_bundle` and `_lora_original_forward`).
-   - **Important**: `_apply_lora_to_module` (`:1093-1263`) and its `_awq_lora_forward` (`:1131-1177`) are **still used by the non-modulation AWQ fallback path** (`:1660` when `is_modulation_layer` is False on an `AWQW4A16Linear`). **Do not delete `_apply_lora_to_module` or `_awq_lora_forward`** in this removal; only delete dead legacy references in the modulation branch.
-
-3. **Double-addition check**:
-   - With modulation handled by `mod.add_lora_delta(...)`, `mod.forward` stays the core `AWQW4A16Linear.forward` (never wrapped by `_awq_lora_forward` for modulation layers).
-   - Core `lora_deltas` is the **only** source of modulation delta. `_nunchaku_lora_bundle` on `img_mod[1]`/`txt_mod[1]` is never set anymore.
-   - Non-modulation AWQ layers still go through `_apply_lora_to_module` (`_awq_lora_forward`) and are not touched by `lora_deltas`. No double addition.
-
-#### B. `patches/nunchaku_patch.py`
-
-Delete from `patches/nunchaku_patch.py` (line ranges exclude trailing blank lines; collapse adjacent blank lines to two after editing):
-
-- `forward_with_manual_planar_injection` (`:390-471`)
-- `apply_svdqw4a4_lazy_linear_patch` (`:292-306`) and `_patched_svdqw4a4_from_linear` (`:220-251`), plus module flag `_svdq_from_linear_patched` (`:14`)
-- `apply_nunchaku_copy_params_patch` (`:519-545`) and `_safe_copy_params_into` (`:474-516`), plus module flag `_copy_params_patched` (`:18`)
-
-Keep in `patches/nunchaku_patch.py`:
-
-- Rotary helpers (`:17`, `:20-30`, `:32-206`) — only if rotary is kept (Section 2.2).
-- `_torch_device_fallback` (`:209-217`) — **required** by `_make_patched_fuse_to_svdquant_linear` at `:277`.
-- `_STUB_MODULE_PREFIXES` (`:309`), `_module_name` (`:312-318`), `_is_stub_module` (`:321-332`), `_safe_target_getattr` (`:335-342`), `_make_patched_fuse_to_svdquant_linear` (`:254-289`), `apply_nunchaku_zimage_fuse_lazy_linear_patch` (`:345-368`), `schedule_nunchaku_zimage_fuse_patch_retries` (`:371-387`), `apply_nunchaku_zimage_fast_disk_patch` (`:548-614`) and its module globals `_zimage_fast_disk_patched` / `_ZIMAGE_FAST_DISK_TAG` (`:15-16`).
-
-Update `apply_nunchaku_patch()` (`:617-661`):
-
-- Remove calls to removed patches:
-  - `lazy_from = apply_svdqw4a4_lazy_linear_patch()` (`:623`)
-  - `copy_params_ok = apply_nunchaku_copy_params_patch()` (`:626`)
-  - the whole `planar_ok` block (`:630-659`, `planar_ok = False` at `:630` through `logger.error("Failed to apply Nunchaku planar patch: %s", e)` at `:659`) including the `sys.modules` scan (`:642-646`), `target_class.forward = forward_with_manual_planar_injection` (`:650`), and `planar_ok` in the return expression (`:661`).
-- Resulting body keeps: `rotary_compat` (if rotary kept), `lazy_fuse`, `fast_disk_ok`, `schedule_nunchaku_zimage_fuse_patch_retries()`, and returns `lazy_fuse or fast_disk_ok` (plus `rotary_compat` if rotary is kept).
-- Update the docstring of `apply_nunchaku_patch` (`:618-621`) to match what remains (remove references to `lazy Linear fixes` / `copy_params_into` / planar).
-
-#### C. `__init__.py` (`:54-68`)
-
-- Keep `from .patches.nunchaku_patch import apply_nunchaku_patch` and `apply_nunchaku_patch()` (still needed for `fuse` / `fast_disk` and optionally rotary).
-- Update the log text at `:58-61` (currently `"Successfully applied Nunchaku monkey patches (Qwen LoRA planar injection; Z-Image/SVDQ lazy Linear compat when ComfyUI defers Linear weights)."` — it mentions removed features) to describe only what remains (Z-Image `fuse_to_svdquant_linear` / `fast_disk` compat; rotary if kept).
-- Update the else-branch warning at `:63-65` (currently mentions `NunchakuQwenImageTransformerBlock`, which is no longer patched).
-
-#### D. `prestartup_script.py` (`:159-167`, `:204-213`)
-
-- Unchanged by default (rotary shim kept; it loads `patches/nunchaku_patch.py` to call `apply_qwen_image_apply_rotary_emb_compat`).
-- **If rotary shim is also removed (optional, Section 2.2)**: both `prestartup_script.py:204-213` (and `_patch_module` load `:145,159-167`, keeping `_load_patch_module` `:150-157`) and `apply_nunchaku_patch` (`patches/nunchaku_patch.py:622`) plus the rotary helpers (`:17,20-30,32-206`) must be removed **in the same change set**. Removing only one side leaves an inconsistent shim path.
-
-### 3.4 What happens to `README.md`, changelog and release notes (not part of code logic)
-
-When implemented and on explicit instruction:
-
-- Update `README.md` only where it describes `apply_nunchaku_patch` / planar injection (search `planar`, `nunchaku_patch` before editing; measured search needed at edit time — this plan does not assume specific README line numbers).
-- Changelog convention in this repository: English entries go in `RELEASE_NOTES/changelog.md` (note: at `RELEASE_NOTES/changelog.md`, linked from `zhmd/changelogzh.md`), Chinese entries in `zhmd/changelogzh.md`, with version detail notes in `RELEASE_NOTES/v<version>.md` and `zhmd/v<version>.md`. Bump `__init__.py` `__version__` and `pyproject.toml` `version` only when instructed.
-
----
-
-## 4. Behavior change summary (what differs after removal)
-
-| Scenario | Before removal (with `1.3.1.post1`) | After removal |
-|---|---|---|
-| Lazy linear (`weight=None`, no `torch_dtype`) in `SVDQW4A4Linear.from_linear` | ComfyUI-QwenImageLoraLoader `_patched_svdqw4a4_from_linear` overrides core → raises `TypeError` (`:234-237`, `pass torch_dtype=`) | Core behavior: creates layer with `torch_dtype=bfloat16` |
-| `copy_params_into` (`wtscale` mismatch) | ComfyUI-QwenImageLoraLoader `_safe_copy_params_into` runs | Core `copy_params_into` runs (same name-match + `wtscale` reset semantics) |
-| QwenImage modulation LoRA on plugin block | Works via planar block forward only if the ComfyUI-QwenImageLoraLoader patch is applied to the plugin block | Works on **both** core block and plugin block via `AWQW4A16Linear.forward` `lora_deltas` |
-| QwenImage modulation LoRA on core block (`nunchaku` model path) | Broken or `TypeError` (Order B) | Works |
-| Modulation LoRA reset / LoRA set switch (`reset_lora_v2`) | Broken (modulation not in `_lora_slots` → `clear` never called) | Works (`clear_lora_deltas()` + `_lora_slots` cleanup) |
-| `joint_attention_kwargs` / `modulate_index` passed to core block | Risk of `TypeError` if planar patched core class | No longer replaced → core signature works |
-
----
-
-## 5. Verification plan (run before any push / live install)
-
-All verification below runs in separate processes against repo files and test models — **no prompt submission to a running live ComfyUI**.
-
-### 5.1 Static checks
-
-1. Syntax compile (`python -B -m py_compile` with `PYTHONDONTWRITEBYTECODE=1` so no `.pyc` lands in the repo) on every changed `.py`.
-2. Grep checks on changed files:
-   - `forward_with_manual_planar_injection`: **0 matches** in `patches/nunchaku_patch.py` and `__init__.py` (outside this plan md and historical changelog).
-   - `_nunchaku_lora_bundle` in `lora_qwen.py`: **only** inside `_apply_lora_to_module` (non-modulation path, `:1126-1178`) and legacy cleanup in `reset_lora_v2`.
-   - `add_lora_delta` present in the modulation branch; `clear_lora_deltas` present at the top of `reset_lora_v2`.
-   - `_torch_device_fallback`, `_module_name`, `_is_stub_module`, `_safe_target_getattr` still present and resolvable.
-   - Line endings unchanged (`git diff --check`, no mixed CRLF/LF introduced).
-3. Live-environment sync note: repository edits do not change the live `custom_nodes` copy. Sync to live happens only on explicit instruction.
-
-### 5.2 Python probe checks (isolated subprocess, nunchaku `1.3.1.post1`)
-
-1. **Import and identity checks**:
-   - `nunchaku.models.linear.SVDQW4A4Linear.from_linear` is unchanged after `apply_nunchaku_patch()` (identity comparison `before is after`).
-   - `nunchaku.utils.copy_params_into` is unchanged after `apply_nunchaku_patch()`.
-   - Core `NunchakuQwenImageTransformerBlock.forward` (`nunchaku.models.transformers.transformer_qwenimage`) and plugin `NunchakuQwenImageTransformerBlock.forward` are both **not** `forward_with_manual_planar_injection`.
-   - `apply_nunchaku_patch()` returns `True` on a system with plugin `fuse` / `fast_disk` targets (kept patches still install).
-2. **`from_linear` lazy path**:
-   - `nn.Linear(64, 32)` with `linear.weight = None`, call `SVDQW4A4Linear.from_linear(linear)` with no `torch_dtype` → constructs without exception, parameters `torch.bfloat16`.
-3. **`copy_params_into` `wtscale` reset**:
-   - Destination module with `wtscale = 1.25`, source counterpart without `wtscale` → after `copy_params_into`, destination `wtscale` reset (`None` or `1.0` per precision) and no `AssertionError`.
-4. **Modulation LoRA math + reset probe** (using real `AWQW4A16Linear` on CUDA):
-   - Instantiate `AWQW4A16Linear` on CUDA with small dims (e.g. `dim=256`, `out=6*256`, `group_size=64`), run input `x` through it to get base `y0`.
-   - Add `a, b` via `mod.add_lora_delta(a, b, scale=1.0)` → `y1`; check `y1 - y0` equals `(x @ a.T) @ b.T` (tolerance for FP16/bf16 rounding, e.g. cosine > 0.9999 and max abs error reported).
-   - Call `clear_lora_deltas()` → output equals `y0`.
-   - Full `reset_lora_v2(model)` on a dummy container module containing `transformer_blocks.0.img_mod = nn.Sequential(SiLU, AWQW4A16Linear(...))` and `txt_mod` likewise, with **empty** `_lora_slots` → verifies `lora_deltas` is `[]` and subsequent forward equals `y0` (tests the early-return fix).
-5. **Composition end-to-end probe (no ComfyUI server)**:
-   - Call `compose_loras_v2(model, [(lora_path_or_dict, strength)], apply_awq_mod=True)` on a small synthetic `nn.Module` with `transformer_blocks.*.img_mod[1]`/`txt_mod[1]` and one attention `AWQW4A16Linear` (`to_q`/`to_v`) in a standalone script:
-     - modulation layers have non-empty `lora_deltas` and `model._lora_slots` has `awq_mod_delta` entries;
-     - attention layer forward produces expected delta (via `_awq_lora_forward`);
-     - calling `compose_loras_v2(model, [(other_lora, strength)], apply_awq_mod=True)` replaces rather than accumulates (base comparison after `reset_lora_v2` matches original `y0`);
-     - with `apply_awq_mod=False`, modulation `lora_deltas` stay empty.
-   - Also test the two `sys.modules` orders (Order A plugin-first, Order B `nunchaku` core first) and confirm **both** yield identical modulation behavior with no `TypeError`.
-
-### 5.3 Acceptance gate before live install
-
-- All checks in Sections 5.1 and 5.2 pass with recorded measured numbers (no "probably works").
-- On explicit instruction only: copy changed files to live `custom_nodes` (worktree sync, no `git pull` ref change, no `push`), verify hashes match, and the maintainer runs live ComfyUI verification.
-- No tag, release, version bump or `push` without explicit instruction.
+**Candidate 2 acceptance checks:**
+1. Startup log has no `Patched fuse_to_svdquant_linear` line and still has `Patched ZImageModelPatcher.__init__ for ComfyUI >= 0.38 fast_disk clone kwarg.`.
+2. The Z-Image-Turbo workflow (`NunchakuZImageDiTLoader` + `NunchakuZImageTurboLoraStackV4` + `EasyCache`) runs end to end via ComfyUI MCP with no `TypeError` and `Layers Applied` matching the configured stack.
+3. Version bump, changelog, tag, Release and push strictly on explicit instruction (do not write git signing settings into git config).

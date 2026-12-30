@@ -5,7 +5,12 @@
   </tr>
 </table>
 
-### v3.0.4 (最新)
+### v3.0.5 (最新)
+- **已移除**：`ImageProcessorKwargs` docstring 补丁（`patches/transformers_image_processor_kwargs_patch.py`，262 行）及其 `prestartup_script.py` 接线（22 行：`_IP_KWARGS_PATCH_PATH` 常量与加载并应用它的 `try` 块）。该补丁针对的是 transformers 5.15.x 的 docstring 拼写问题（`DeepseekVLHybridImageProcessorKwargs` 中的 `high_res_size`、`Kimi_K25ImageProcessorKwargs` 中的 `merge_size`、`PaddleOCRVLImageProcessorKwargs` 中的 `min_pixels`/`max_pixels`），在 v3.0.3 时因上游尚未修复而保留。本节点包要求的非官方 nunchaku `1.3.1.post1`/`1.3.1.post2` 声明依赖 `transformers>=5.27.1`（已在 `1.3.1.post2+cu13.5torch2.16` 的 `Requires-Dist` 中核实），而在 `transformers` 5.27.1 中这四个字段均已由上游补全文档，受影响的五个模块导入时的 `not documented` 错误为 0，补丁本身在每次启动时也已跳过安装。移除后不再执行 prestartup 的 `transformers` 导入与每次启动都要运行的 `subprocess.run` 探测。其余补丁保持不变（`apply_rotary_emb` 兼容、Z-Image `fuse_to_svdquant_linear` 懒加载 Linear、`ZImageModelPatcher` 的 `fast_disk` 兼容，以及 `prestartup_script.py` 中的源文件编码修复）。
+  - 在 ComfyUI 0.50.0（Python 3.14.11、PyTorch 2.16.0+cu135、RTX 5060 Ti、nunchaku 1.3.1.post2、transformers 5.27.1）上经 ComfyUI-Manager `/manager/reboot` 重启实测：本节点包的 `Prestartup times` 为 **0.0 秒**（移除前 14:47 启动时为 17.5 秒），`ImageProcessorKwargs` 日志行 0 条、`Traceback` 0 条，`/object_info` 中本包全部 LoRA 加载器节点已注册，Z-Image-Turbo 工作流（`NunchakuZImageTurboLoraStackV4`，`retro_scifi-90s_anime_style_Z_image_turbo.safetensors`，强度 1.0）经 ComfyUI MCP `enqueue_workflow` 运行 `success`（48.96 秒，`Layers Applied: 150`）。
+- **技术详情**：参阅 [v3.0.5 发布说明](v3.0.5.md)。
+
+### v3.0.4
 - **已移除**：QwenImage 手动 planar LoRA 注入（`patches/nunchaku_patch.py` 中的 `forward_with_manual_planar_injection` 及 `apply_nunchaku_patch()` 内的 `planar_ok` 代码块）。AWQ 调制层 LoRA（`img_mod`/`txt_mod`）改为通过 nunchaku 核心的 `AWQW4A16Linear.add_lora_delta` 钩子应用增量（`scale=1.0`，LoRA 强度已预先烘焙到 `final_B` 中），并在 `model._lora_slots` 中注册 `awq_mod_delta` 槽位；`reset_lora_v2` 对所有 `img_mod`/`txt_mod` 模块无条件调用 `clear_lora_deltas()`，不依赖 `_lora_slots`。调制分支中的 `_lora_original_forward` 恢复和 `_is_modulation_layer` 标记已删除。启动日志文案、组合报告标签、V1 的 `apply_awq_mod` 提示以及中英文 README 已同步更新。其余补丁保持不变（Z-Image `fuse_to_svdquant_linear` 懒加载 Linear、`ZImageModelPatcher` 的 `fast_disk` 兼容、`apply_rotary_emb` 兼容）。
 - **已修复**：在本次迁移的实现与验证过程中同时发现的两处 bug（仅影响调制 `lora_deltas`，不影响非调制路径）：
   - 调制用 `final_A`/`final_B` 原先按 `module.qweight.device` 创建，在 CPU offload 下位于 CPU，导致核心 `AWQW4A16Linear.forward`（`x_flat @ a.t() @ b.t()`）报错 `RuntimeError: Expected all tensors to be on the same device, but got mat2 is on cpu, different from other tensors on cuda:0`。现改为在 `_get_compute_device()`（ComfyUI 的计算设备）上创建。

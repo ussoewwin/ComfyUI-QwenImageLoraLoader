@@ -5,7 +5,15 @@
   </tr>
 </table>
 
-### v3.0.3 (最新)
+### v3.0.4 (最新)
+- **已移除**：QwenImage 手动 planar LoRA 注入（`patches/nunchaku_patch.py` 中的 `forward_with_manual_planar_injection` 及 `apply_nunchaku_patch()` 内的 `planar_ok` 代码块）。AWQ 调制层 LoRA（`img_mod`/`txt_mod`）改为通过 nunchaku 核心的 `AWQW4A16Linear.add_lora_delta` 钩子应用增量（`scale=1.0`，LoRA 强度已预先烘焙到 `final_B` 中），并在 `model._lora_slots` 中注册 `awq_mod_delta` 槽位；`reset_lora_v2` 对所有 `img_mod`/`txt_mod` 模块无条件调用 `clear_lora_deltas()`，不依赖 `_lora_slots`。调制分支中的 `_lora_original_forward` 恢复和 `_is_modulation_layer` 标记已删除。启动日志文案、组合报告标签、V1 的 `apply_awq_mod` 提示以及中英文 README 已同步更新。其余补丁保持不变（Z-Image `fuse_to_svdquant_linear` 懒加载 Linear、`ZImageModelPatcher` 的 `fast_disk` 兼容、`apply_rotary_emb` 兼容）。
+- **已修复**：在本次迁移的实现与验证过程中同时发现的两处 bug（仅影响调制 `lora_deltas`，不影响非调制路径）：
+  - 调制用 `final_A`/`final_B` 原先按 `module.qweight.device` 创建，在 CPU offload 下位于 CPU，导致核心 `AWQW4A16Linear.forward`（`x_flat @ a.t() @ b.t()`）报错 `RuntimeError: Expected all tensors to be on the same device, but got mat2 is on cpu, different from other tensors on cuda:0`。现改为在 `_get_compute_device()`（ComfyUI 的计算设备）上创建。
+  - `lora_deltas` 是普通 Python 属性，核心的 `CPUOffloadManager.load_block`（`copy_params_into`，仅复制参数/缓冲区/`wtscale`）不会将其复制到 ping-pong 的 `buffer_blocks`，导致卸载到 CPU 的块收不到 `lora_deltas`，或重组后保留旧值。现改为在对应模型的 `offload_manager`（包括由 `set_offload` 重新创建的实例）上安装实例级 `load_block` 包装，在原加载完成后将 `transformer_blocks[block_idx]` 的 `lora_deltas` 复制到 `buffer_blocks[block_idx % 2]`。不修改全局类。
+  - 在 ComfyUI 0.50.0（Python 3.14.11、PyTorch 2.16.0+cu135、RTX 5060 Ti、nunchaku 1.3.1.post2）实测：`add_lora_delta` 的输出与 `(x_flat @ a.t()) @ b.t() * scale` 转为输出 dtype 后逐位一致，`clear_lora_deltas()` 后精确恢复基础输出；Z-Image Turbo 回归运行成功（17.52 秒）。device 修复后，通过 ComfyUI MCP 实测 DiT `cpu_offload="enable"` 配合 `NunchakuQwenImageLoraStackV3` 成功（41.57 秒，`Modulation Patched: 120`），再切换到单 LoRA 加载器 `NunchakuQwenImageLoraLoader`（调制关闭）时也正确重置（`Modulation Patched: 0`）。
+- **技术详情**：参阅 [v3.0.4 发布说明](v3.0.4.md)。
+
+### v3.0.3
 - **已移除**：Qwen VL CausalLM docstring 补丁（`patches/transformers_qwen_vl_docstring_patch.py`，248 行）及其 `prestartup_script.py` 接线（15 行：`_DOCSTRING_PATCH_PATH` 常量与加载并应用它的 `try` 块）。依据 v2.7.0 发布说明记录的基于版本的条件：受支持的最低 `transformers` 达到 5.23 或更高时移除该补丁；本节点包要求的非官方 nunchaku 1.3.1.post1/post2 声明 `transformers>=5.27.1`。在 transformers 5.27.1 上该补丁本就是空操作——其子进程 import 探测报告 clean，未安装任何 wrapper——移除后不再执行该探测：`CausalLM ModelOutput docstring patch skipped ...` 启动日志行消失，本节点包的 prestartup 时间从 14.5 秒降至 6.7 秒。
   - 在 ComfyUI 0.50.0（Python 3.14.11、PyTorch 2.16.0+cu135、RTX 5060 Ti、nunchaku 1.3.1.post2、transformers 5.27.1）上经 ComfyUI MCP 的 ComfyUI-Manager reboot 实测：`CausalLM` 日志行 0、`[ERROR]` 行 0、4 个 `NunchakuQwenImageLora*` 节点已注册、本节点包的 `Prestartup times` 为 6.7 秒（撤去前最后一次启动为 14.5 秒）。
 - **技术详情**：参阅 [v3.0.3 发布说明](v3.0.3.md)。

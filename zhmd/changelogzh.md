@@ -5,7 +5,11 @@
   </tr>
 </table>
 
-### v3.0.1 (最新)
+### v3.0.2 (最新)
+- **已变更**：手动安装说明改为指向非官方 nunchaku **1.3.1.post2** 的 wheel。英文与中文 README 的「如何安装」wheel 表现在列出 [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial) 上 Windows/Linux 与 Python 3.13/3.14 的 `nunchaku-1.3.1.post2+cu13.5torch2.16-...` wheel，替换了 1.3.1.post1 的 wheel 文件名。nunchaku 1.3.1.post2 是 1.3.1 系列针对上游 issue 复查的缺陷修复版：`kernels::cast` 越界（#963）、非连续张量互操作（#938）、`rotary_emb` 错误处理（#932）、`wtscale` 持久化（#862）与 `sm_90` INT4 门控（#950）。本版本没有节点代码改动。
+- **技术详情**：参阅 [v3.0.2 发布说明](v3.0.2.md)。
+
+### v3.0.1
 - **已移除**：`copy_params_into` 补丁（`_safe_copy_params_into`、`apply_nunchaku_copy_params_patch`、`_copy_params_patched`）。nunchaku 1.3.1.post1 已在 core `nunchaku/utils.py:336-387` 实现强化版 `copy_params_into`：按名称匹配拷贝参数/缓冲区/子模块（带按位置回退），并在 `hasattr` 保护下重置 `wtscale`（`nvfp4` 为 `1.0`，其余为 `None`）。其余补丁不变（Z-Image `fuse_to_svdquant_linear` 懒加载 Linear 补丁、`ZImageModelPatcher` 的 `fast_disk` 兼容、QwenImage 手动 planar injection、`apply_rotary_emb` 兼容 shim）；启动日志不再输出 `Patched nunchaku.copy_params_into ...`。
   - 在 ComfyUI 0.50.0（Python 3.14.11、PyTorch 2.16.0+cu135、RTX 5060 Ti、DynamicVRAM/AIMDO 开启、nunchaku 1.3.1.post1）实测：启动日志显示其余补丁已应用、无 `copy_params_into` 补丁日志且无错误；Qwen Image CPU offload 运行（`NunchakuQwenImageDiTLoader`，`nunchaku_qwen_image_2512_best_quality_fp4.safetensors`，`cpu_offload="enable"` —— 每个采样步骤都会调用 core `copy_params_into` 的 CPUOffloadManager 路径）耗时 53.83 秒完成（1024x1024、10 步、cfg 2.5、euler/simple、seed 42），输出图像正常；Z-Image Turbo 回归运行（1024x1024、8 步、cfg 1.0、euler/simple、seed 42）耗时 15.29 秒完成，输出图像正常。
 - **技术详情**：参阅 [v3.0.1 发布说明](v3.0.1.md)。

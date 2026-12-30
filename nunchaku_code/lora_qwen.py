@@ -1576,9 +1576,10 @@ def compose_loras_v2(
             
             if is_awq_w4a16 and is_modulation_layer:
                 if should_apply_awq_mod:
-                     # For modulation layers, we force FP16/CUDA usually (same as module weight)
-                     # But AWQ module doesn't have .weight usually. has .qweight.
-                     target_device = module.qweight.device
+                     # Keep modulation lora_deltas tensors on the compute device: core's
+                     # AWQW4A16Linear.forward does x_flat @ a.t() @ b.t() without moving them,
+                     # and under CPU offload qweight lives on CPU while forward input x is on CUDA.
+                     target_device = _get_compute_device()
                      target_dtype = torch.float16
                      
                      all_A.append(A.to(dtype=target_dtype, device=target_device))
@@ -1634,34 +1635,31 @@ def compose_loras_v2(
         is_modulation_layer = "img_mod" in resolved_name or "txt_mod" in resolved_name
 
         # Special handling for AWQ modulation layers:
-        # We do NOT patch the forward loop. Instead, we attach the weights to the module
-        # and manually compute/add the LoRA term in the TransformerBlock forward pass (models/qwenimage.py).
-        # This avoids all layout/transpose issues by operating on the clean Planar output.
+        # Apply the delta through the nunchaku core hook AWQW4A16Linear.add_lora_delta.
+        # It is accumulated in module.lora_deltas and added inside AWQW4A16Linear.forward.
+        # reset_lora_v2 clears it with clear_lora_deltas().
         if is_awq_w4a16 and is_modulation_layer:
             if NUNCHAKU_LOG_ENABLED:
-                logger.info(f"[AWQ_MOD] {resolved_name}: Storing LoRA weights for manual Planar injection")
-            
+                logger.info(f"[AWQ_MOD] {resolved_name}: Applying LoRA weights through AWQW4A16Linear.add_lora_delta")
+
             mod = module
-            
-            # Store as a tuple on the module
-            # final_A: [rank, in], final_B: [out, rank]
-            mod._nunchaku_lora_bundle = (final_A, final_B)
-            
-            # Remove any existing patch if present (from previous runs)
-            if hasattr(mod, "_lora_original_forward"):
-                mod.forward = mod._lora_original_forward
-                del mod._lora_original_forward
-            
-            # Tag it
-            mod._is_modulation_layer = True
-                
+
+            # final_A: [rank, in], final_B: [out, rank]; the LoRA strength is already baked into final_B
+            if hasattr(mod, "add_lora_delta"):
+                mod.add_lora_delta(final_A, final_B, scale=1.0)
+            else:
+                # Only reachable if nunchaku core lacks the hook (pre-1.3.1 core); log and skip rather than silently doing nothing
+                logger.error(f"[AWQ_MOD] {resolved_name}: AWQW4A16Linear.add_lora_delta not available (nunchaku core too old)")
+                continue
+
+            if not hasattr(model, "_lora_slots"):
+                model._lora_slots = {}
+            model._lora_slots[resolved_name] = {"type": "awq_mod_delta"}
+
             mod_layer_applied_count += 1
         else:
             _apply_lora_to_module(module, final_A, final_B, resolved_name, model)
-            # If AWQ but not special modulation handling (or fallback), set flag
-            if is_awq_w4a16 and is_modulation_layer:
-                module._is_modulation_layer = True
-            
+
             if NUNCHAKU_LOG_ENABLED:
                 logger.info(f"[APPLY] LoRA applied to: {resolved_name}")
             applied_modules_count += 1
@@ -1669,6 +1667,8 @@ def compose_loras_v2(
     t_apply_end = time.perf_counter()
     t_apply_elapsed = t_apply_end - t_apply_start
     t_total_elapsed = t_apply_end - t_start
+
+    _ensure_offload_lora_deltas_hook(model)
 
     if skipped_lora_names:
         logger.warning("""\n[warn]  Some weights from the following LoRAs were automatically skipped 
@@ -1709,7 +1709,7 @@ def compose_loras_v2(
     logger.info(divider)
     _log_line(f"Total Processed:      {len(report_entries)} LoRA(s)")
     _log_line(f"Layers Applied:       {applied_modules_count} (Attention/MLP)")
-    _log_line(f"Modulation Patched:   {mod_layer_applied_count} (AWQ manual planar)")
+    _log_line(f"Modulation Patched:   {mod_layer_applied_count} (AWQ add_lora_delta)")
     _log_line(f"Weight Apply Time:    {t_apply_elapsed:.3f}s")
     _log_line(f"Total Composition:    {t_total_elapsed:.3f}s")
     logger.info(bottom)
@@ -1796,9 +1796,73 @@ def set_lora_strength_v2(model: nn.Module, strength: float) -> None:
     model._lora_strength = strength
 
 
+def _ensure_offload_lora_deltas_hook(model: nn.Module) -> None:
+    """Keep CPUOffloadManager buffer_blocks lora_deltas in sync per block_idx.
+
+    Core CPUOffloadManager.load_block copies only parameters/buffers/wtscale into its
+    ping-pong buffer_blocks (copy_params_into), so plain-attribute lora_deltas added via
+    add_lora_delta would never reach offloaded blocks. This wraps load_block on each
+    offload_manager instance (never on the global class), and also wraps this model
+    instance's set_offload so re-created offload managers get the hook again.
+    """
+
+    def _install_on_manager(mgr):
+        if mgr is None or not hasattr(mgr, "load_block") or getattr(mgr, "_qwen_lora_deltas_hook", False):
+            return
+        orig_load_block = mgr.load_block
+
+        def _load_block_with_lora_deltas(block_idx: int, non_blocking: bool = True):
+            orig_load_block(block_idx, non_blocking=non_blocking)
+            src_blocks = getattr(model, "transformer_blocks", None)
+            buffers = getattr(mgr, "buffer_blocks", None)
+            if src_blocks is None or not buffers or block_idx < 0 or block_idx >= len(src_blocks):
+                return
+            if block_idx < getattr(mgr, "num_blocks_on_gpu", 1):
+                return
+            src_blk = src_blocks[block_idx]
+            dst_blk = buffers[block_idx % len(buffers)]
+            for rel, src_sub in src_blk.named_modules():
+                if not rel or not (("img_mod" in rel) or ("txt_mod" in rel)) or not hasattr(src_sub, "clear_lora_deltas"):
+                    continue
+                try:
+                    dst_sub = dst_blk.get_submodule(rel)
+                except (AttributeError, KeyError):
+                    continue
+                if hasattr(dst_sub, "clear_lora_deltas"):
+                    src_deltas = getattr(src_sub, "lora_deltas", None)
+                    dst_sub.lora_deltas = list(src_deltas) if src_deltas else []
+
+        mgr.load_block = _load_block_with_lora_deltas
+        mgr._qwen_lora_deltas_hook = True
+
+    mgr = getattr(model, "offload_manager", None)
+    if mgr is not None:
+        _install_on_manager(mgr)
+
+    if not getattr(model, "_qwen_set_offload_hook", False) and hasattr(model, "set_offload"):
+        orig_set_offload = model.set_offload
+
+        def _set_offload_with_hook(offload: bool, **kwargs):
+            res = orig_set_offload(offload, **kwargs)
+            if offload:
+                _install_on_manager(getattr(model, "offload_manager", None))
+            return res
+
+        model.set_offload = _set_offload_with_hook
+        model._qwen_set_offload_hook = True
+
+
 def reset_lora_v2(model: nn.Module) -> None:
     """Removes all appended LoRA weights from the model."""
+    # Always clear the core AWQW4A16Linear LoRA deltas on the modulation linears,
+    # independent of _lora_slots (add_lora_delta may have been called without a slot).
+    for mod_name, mod in model.named_modules():
+        if ("img_mod" in mod_name or "txt_mod" in mod_name) and hasattr(mod, "clear_lora_deltas"):
+            mod.clear_lora_deltas()
+
     if not hasattr(model, "_lora_slots") or not model._lora_slots:
+        model._lora_strength = 1.0
+        _ensure_offload_lora_deltas_hook(model)
         return
 
     for name, info in model._lora_slots.items():
@@ -1858,8 +1922,14 @@ def reset_lora_v2(model: nn.Module) -> None:
                     except Exception:
                         pass
             
+        elif module_type == "awq_mod_delta":
+            # Core slot: clear the accumulated lora_deltas on the module
+            if hasattr(module, "clear_lora_deltas"):
+                module.clear_lora_deltas()
+
     model._lora_slots.clear()
     model._lora_strength = 1.0
+    _ensure_offload_lora_deltas_hook(model)
     if hasattr(model, "_applied_loras"):
         try:
             delattr(model, "_applied_loras")

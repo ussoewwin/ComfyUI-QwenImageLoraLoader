@@ -56,12 +56,13 @@ try:
     from .patches.nunchaku_patch import apply_nunchaku_patch
     if apply_nunchaku_patch():
         logger.info(
-            "Successfully applied Nunchaku monkey patches (Qwen LoRA planar injection; "
-            "Z-Image lazy Linear compat when ComfyUI defers Linear weights)."
+            "Successfully applied Nunchaku/Z-Image compatibility patches (Z-Image lazy Linear fix, "
+            "Z-Image fast_disk compat, apply_rotary_emb compat when needed)."
         )
     else:
         logger.warning(
-            "No Nunchaku patches applied (nunchaku / NunchakuQwenImageTransformerBlock not found)."
+            "No Nunchaku/Z-Image compatibility patches applied "
+            "(Z-Image fuse_to_svdquant_linear / ZImageModelPatcher targets not found)."
         )
 except Exception as e:
     logger.error(f"Error importing/applying Nunchaku monkey patch: {e}")

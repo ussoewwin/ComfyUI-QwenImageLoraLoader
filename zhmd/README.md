@@ -117,7 +117,7 @@ git clone https://github.com/ussoewwin/ComfyUI-QwenImageLoraLoader.git
 
 - **NunchakuQwenImageLoraStackV2**: 多 LoRA 堆叠器，带动态 UI - 兼容 ComfyUI Nodes 2.0 (Beta)
 
-  - **AWQ 调制层支持**: 包含通过 "Apply AWQ Mod" 切换将 LoRA 应用于 AWQ 量化调制层 (`img_mod.1` / `txt_mod.1`) 的实验性支持。此功能使用运行时猴子补丁和手动平面注入来修复噪声问题。⚠️ **警告**: **这是一个实验性功能，目前仅在 V2 节点中实现。** 如果没有发现问题，此功能也将应用于 V1 和 V3 节点。
+  - **AWQ 调制层支持**: 包含通过 "Apply AWQ Mod" 切换将 LoRA 应用于 AWQ 量化调制层 (`img_mod.1` / `txt_mod.1`) 的实验性支持。此功能通过 nunchaku 核心的 `AWQW4A16Linear.add_lora_delta` 钩子应用调制层 LoRA 增量，以修复噪声问题。⚠️ **警告**: **这是一个实验性功能，目前仅在 V2 节点中实现。** 如果没有发现问题，此功能也将应用于 V1 和 V3 节点。
 
 
 
@@ -127,7 +127,7 @@ git clone https://github.com/ussoewwin/ComfyUI-QwenImageLoraLoader.git
 
 - **NunchakuQwenImageLoraStackV3**: 多 LoRA 堆叠器，带动态 UI - 兼容 ComfyUI Nodes 2.0 (Beta)
 
-  - **AWQ 调制层支持**: AWQ 量化调制层 (`img_mod.1` / `txt_mod.1`) LoRA 应用**始终启用**（无需切换）。此功能使用运行时猴子补丁和手动平面注入来修复噪声问题。✅ **V3 节点默认始终应用 AWQ 调制层 LoRA。**
+  - **AWQ 调制层支持**: AWQ 量化调制层 (`img_mod.1` / `txt_mod.1`) LoRA 应用**始终启用**（无需切换）。此功能通过 nunchaku 核心的 `AWQW4A16Linear.add_lora_delta` 钩子应用调制层 LoRA 增量，以修复噪声问题。✅ **V3 节点默认始终应用 AWQ 调制层 LoRA。**
 
 
 

@@ -62,7 +62,7 @@ class NunchakuQwenImageLoraStackV1:
                     "BOOLEAN",
                     {
                         "default": True,
-                        "tooltip": "Enable manual planar injection for AWQ modulation layers. Fixes noise issues in quantized models. Default is True.",
+                        "tooltip": "Enable LoRA application to AWQ modulation layers (through the nunchaku core AWQW4A16Linear.add_lora_delta hook). Fixes noise issues in quantized models. Default is True.",
                     },
                 ),
                 "stack_enabled": (

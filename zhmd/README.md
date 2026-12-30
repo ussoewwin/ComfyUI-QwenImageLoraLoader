@@ -32,14 +32,14 @@
 
 ## 如何安装
 
-> **需要手动安装非官方 nunchaku 1.3.1 的 wheel。** 要求：Python 3.13+、PyTorch 2.16.0+cu135（CUDA 13.5）。wheel 下载：[Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial)（v1.3.1.post1）。
+> **需要手动安装非官方 nunchaku 1.3.1 的 wheel。** 要求：Python 3.13+、PyTorch 2.16.0+cu135（CUDA 13.5）。wheel 下载：[Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial)（v1.3.1.post2）。
 
 | 系统 | Python | wheel |
 |---|---|---|
-| Windows | 3.14 | `nunchaku-1.3.1.post1+cu13.5torch2.16-cp314-cp314-win_amd64.whl` |
-| Windows | 3.13 | `nunchaku-1.3.1.post1+cu13.5torch2.16-cp313-cp313-win_amd64.whl` |
-| Linux | 3.14 | `nunchaku-1.3.1.post1+cu13.5torch2.16-cp314-cp314-linux_x86_64.whl` |
-| Linux | 3.13 | `nunchaku-1.3.1.post1+cu13.5torch2.16-cp313-cp313-linux_x86_64.whl` |
+| Windows | 3.14 | `nunchaku-1.3.1.post2+cu13.5torch2.16-cp314-cp314-win_amd64.whl` |
+| Windows | 3.13 | `nunchaku-1.3.1.post2+cu13.5torch2.16-cp313-cp313-win_amd64.whl` |
+| Linux | 3.14 | `nunchaku-1.3.1.post2+cu13.5torch2.16-cp314-cp314-linux_x86_64.whl` |
+| Linux | 3.13 | `nunchaku-1.3.1.post2+cu13.5torch2.16-cp313-cp313-linux_x86_64.whl` |
 
 用对应的 wheel 文件名替换 `<wheel>` 后安装（Windows 便携版用 bat，Linux 或虚拟环境用 bash）：
 ```bat

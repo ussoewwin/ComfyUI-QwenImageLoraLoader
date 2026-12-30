@@ -23,14 +23,14 @@ A ComfyUI custom node for loading and applying LoRA (Low-Rank Adaptation) to Nun
 
 ## How to install
 
-> **Manual installation of the unofficial nunchaku 1.3.1 wheel is required.** Requirements: Python 3.13+, PyTorch 2.16.0+cu135 (CUDA 13.5). Wheels: [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial) (v1.3.1.post1).
+> **Manual installation of the unofficial nunchaku 1.3.1 wheel is required.** Requirements: Python 3.13+, PyTorch 2.16.0+cu135 (CUDA 13.5). Wheels: [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial) (v1.3.1.post2).
 
 | OS | Python | Wheel |
 |---|---|---|
-| Windows | 3.14 | `nunchaku-1.3.1.post1+cu13.5torch2.16-cp314-cp314-win_amd64.whl` |
-| Windows | 3.13 | `nunchaku-1.3.1.post1+cu13.5torch2.16-cp313-cp313-win_amd64.whl` |
-| Linux | 3.14 | `nunchaku-1.3.1.post1+cu13.5torch2.16-cp314-cp314-linux_x86_64.whl` |
-| Linux | 3.13 | `nunchaku-1.3.1.post1+cu13.5torch2.16-cp313-cp313-linux_x86_64.whl` |
+| Windows | 3.14 | `nunchaku-1.3.1.post2+cu13.5torch2.16-cp314-cp314-win_amd64.whl` |
+| Windows | 3.13 | `nunchaku-1.3.1.post2+cu13.5torch2.16-cp313-cp313-win_amd64.whl` |
+| Linux | 3.14 | `nunchaku-1.3.1.post2+cu13.5torch2.16-cp314-cp314-linux_x86_64.whl` |
+| Linux | 3.13 | `nunchaku-1.3.1.post2+cu13.5torch2.16-cp313-cp313-linux_x86_64.whl` |
 
 Install the selected wheel (replace `<wheel>` with its filename; Windows portable = `bat`, Linux or venv = `bash`):
 ```bat
